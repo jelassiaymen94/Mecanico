@@ -1,0 +1,93 @@
+server:
+  port: ${SERVER_PORT:8085}
+
+spring:
+  application:
+    name: mecanico-review-service
+  data:
+    mongodb:
+      uri: ${MONGODB_URI:mongodb://localhost:27017/mecanico_review_db}
+      auto-index-creation: true
+  rabbitmq:
+    host: ${RABBITMQ_HOST:localhost}
+    port: ${RABBITMQ_PORT:5672}
+    username: ${RABBITMQ_USER:guest}
+    password: ${RABBITMQ_PASSWORD:guest}
+  jackson:
+    default-property-inclusion: non_null
+    serialization:
+      write-dates-as-timestamps: false
+
+mecanico:
+  security:
+    jwt:
+      # Must be the same secret as mecanico-user-service (same as MS1).
+      secret: ${JWT_SECRET:mecanico-dev-secret-key-change-me-please-0123456789-abcdef}
+  cors:
+    allowed-origins: ${CORS_ORIGINS:http://localhost:4200,http://localhost:4201,http://127.0.0.1:4200,http://127.0.0.1:4201}
+  reviews:
+    # A new review is published immediately; the admin can still flag/remove/reject it.
+    auto-publish: ${REVIEW_AUTO_PUBLISH:true}
+  events:
+    # RabbitMQ listener/publisher. Off by default so the service runs alone.
+    enabled: ${EVENTS_ENABLED:false}
+    exchange: ${EVENTS_EXCHANGE:mecanico.events}
+    request-completed-queue: ms5.request-completed
+    request-completed-dlq: ms5.request-completed.dlq
+    request-completed-routing-key: request.completed
+  integrations:
+    # Calls to Users (8083) and Provider (MS4) via OpenFeign + Resilience4j.
+    enabled: ${INTEGRATIONS_ENABLED:false}
+    user-service-url: ${USER_SERVICE_URL:http://localhost:8083}
+    provider-service-url: ${PROVIDER_SERVICE_URL:http://localhost:8086}
+  seed:
+    enabled: ${SEED_DEMO_DATA:true}
+
+eureka:
+  client:
+    enabled: ${EUREKA_ENABLED:true}
+    service-url:
+      defaultZone: ${EUREKA_URL:http://localhost:8761/eureka/}
+  instance:
+    prefer-ip-address: true
+    instance-id: ${spring.application.name}:${server.port}
+
+resilience4j:
+  circuitbreaker:
+    instances:
+      users:
+        sliding-window-size: 10
+        failure-rate-threshold: 50
+        wait-duration-in-open-state: 10s
+        permitted-number-of-calls-in-half-open-state: 2
+      providers:
+        sliding-window-size: 10
+        failure-rate-threshold: 50
+        wait-duration-in-open-state: 10s
+        permitted-number-of-calls-in-half-open-state: 2
+  timelimiter:
+    instances:
+      users:
+        timeout-duration: 3s
+      providers:
+        timeout-duration: 3s
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: always
+
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+    operations-sorter: method
+
+logging:
+  level:
+    com.mecanico.review: INFO
