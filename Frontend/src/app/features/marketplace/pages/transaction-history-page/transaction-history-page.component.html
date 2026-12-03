@@ -1,0 +1,88 @@
+<section class="history-page">
+  <div class="container">
+    <header class="page-hero">
+      <div>
+        <span class="eyebrow">Marketplace</span>
+        <h1>Historique des transactions</h1>
+        <p>Consultez et filtrez toutes vos commandes passées en toute sécurité.</p>
+      </div>
+    </header>
+
+    <div class="summary-grid" aria-label="Résumé des transactions">
+      <article class="summary-card">
+        <span>Transactions</span>
+        <strong>{{ totalTransactions() }}</strong>
+      </article>
+      <article class="summary-card">
+        <span>Montant total</span>
+        <strong>{{ formatMoney(totalSpent()) }}</strong>
+      </article>
+    </div>
+
+    <form class="filters card" [formGroup]="filters" (ngSubmit)="loadHistory(0)">
+      <label>
+        <span>Statut</span>
+        <select formControlName="status">
+          <option value="">Tous les statuts</option>
+          @for (option of statusOptions; track option[0]) {
+            <option [value]="option[0]">{{ option[1] }}</option>
+          }
+        </select>
+      </label>
+      <label>
+        <span>Du</span>
+        <input type="date" formControlName="from" />
+      </label>
+      <label>
+        <span>Au</span>
+        <input type="date" formControlName="to" />
+      </label>
+      <button class="btn btn-primary" type="submit">Filtrer</button>
+      <button class="btn btn-ghost" type="button" (click)="resetFilters()">Réinitialiser</button>
+    </form>
+
+    @if (error()) {
+      <div class="alert alert-error" role="alert">{{ error() }}</div>
+    }
+
+    @if (loading()) {
+      <div class="loading-state" aria-live="polite">Chargement des transactions…</div>
+    } @else if (orders().length === 0) {
+      <div class="empty-state card">
+        <span aria-hidden="true">🧾</span>
+        <h2>Aucune transaction trouvée</h2>
+        <p>Vos commandes apparaîtront ici dès votre premier achat.</p>
+      </div>
+    } @else {
+      <div class="table-card">
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Transaction</th><th>Date</th><th>Article</th><th>Quantité</th><th>Montant</th><th>Statut</th></tr>
+            </thead>
+            <tbody>
+              @for (order of orders(); track order.id) {
+                <tr>
+                  <td><strong>#{{ order.id }}</strong></td>
+                  <td>{{ formatDate(order.createdAt) }}</td>
+                  <td>{{ order.listingTitle }}</td>
+                  <td>{{ order.quantity }}</td>
+                  <td><strong>{{ formatMoney(order.totalPrice) }}</strong></td>
+                  <td><span class="status" [class]="'status status-' + order.status.toLowerCase()">{{ statusLabel(order.status) }}</span></td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </div>
+    }
+
+    @if (totalPages() > 1) {
+      <nav class="pagination" aria-label="Pagination des transactions">
+        <button class="btn btn-secondary" type="button" (click)="previousPage()" [disabled]="page() === 0">← Précédent</button>
+        <span>Page {{ page() + 1 }} sur {{ totalPages() }}</span>
+        <button class="btn btn-secondary" type="button" (click)="nextPage()" [disabled]="page() + 1 >= totalPages()">Suivant →</button>
+      </nav>
+    }
+  </div>
+</section>

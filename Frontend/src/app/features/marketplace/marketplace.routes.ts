@@ -18,6 +18,14 @@ export const MARKETPLACE_ROUTES: Routes = [
       ),
   },
   {
+    path: 'history',
+    title: 'Historique des transactions · Mecanico',
+    loadComponent: () =>
+      import('./pages/transaction-history-page/transaction-history-page.component').then(
+        (module) => module.TransactionHistoryPageComponent,
+      ),
+  },
+  {
     path: ':id/edit',
     title: 'Modifier une annonce · Mecanico',
     loadComponent: () =>

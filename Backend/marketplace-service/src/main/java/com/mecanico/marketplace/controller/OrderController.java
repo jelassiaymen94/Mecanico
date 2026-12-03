@@ -4,15 +4,21 @@ import com.mecanico.marketplace.dto.OrderCreateRequest;
 import com.mecanico.marketplace.dto.OrderResponse;
 import com.mecanico.marketplace.dto.OrderUpdateRequest;
 import com.mecanico.marketplace.dto.PageResponse;
+import com.mecanico.marketplace.dto.TransactionHistoryResponse;
 import com.mecanico.marketplace.entity.OrderStatus;
 import com.mecanico.marketplace.service.OrderService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+
+import java.time.Instant;
+
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.web.PageableDefault;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -40,6 +46,18 @@ public class OrderController {
     @Operation(summary = "Create an order")
     public OrderResponse create(@Valid @RequestBody OrderCreateRequest request) {
         return orderService.create(request);
+    }
+
+    @GetMapping("/history")
+    @Operation(summary = "Get the authenticated buyer's transaction history")
+    public TransactionHistoryResponse history(
+            Authentication authentication,
+            @RequestParam(required = false) OrderStatus status,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant from,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant to,
+            @PageableDefault(size = 20, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable
+    ) {
+        return orderService.history(authentication.getName(), status, from, to, pageable);
     }
 
     @GetMapping("/{id}")

@@ -3,7 +3,14 @@ import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { PageResponse } from '../models/listing.model';
-import { Order, OrderCreateRequest, OrderQuery, OrderUpdateRequest } from '../models/order.model';
+import {
+  Order,
+  OrderCreateRequest,
+  OrderQuery,
+  OrderUpdateRequest,
+  TransactionHistory,
+  TransactionHistoryQuery,
+} from '../models/order.model';
 
 @Injectable({ providedIn: 'root' })
 export class OrderService {
@@ -14,6 +21,25 @@ export class OrderService {
     return this.http.get<PageResponse<Order>>(this.baseUrl, {
       params: this.buildParams(query),
     });
+  }
+
+  getTransactionHistory(query: TransactionHistoryQuery = {}): Observable<TransactionHistory> {
+    let params = new HttpParams()
+      .set('page', String(query.page ?? 0))
+      .set('size', String(query.size ?? 20))
+      .set('sort', 'createdAt,desc');
+
+    if (query.status) {
+      params = params.set('status', query.status);
+    }
+    if (query.from) {
+      params = params.set('from', query.from);
+    }
+    if (query.to) {
+      params = params.set('to', query.to);
+    }
+
+    return this.http.get<TransactionHistory>(`${this.baseUrl}/history`, { params });
   }
 
   getOrder(id: number): Observable<Order> {

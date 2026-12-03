@@ -1,0 +1,27 @@
+.history-page { padding: 1.5rem 0 3rem; }
+.page-hero { margin-bottom: 1.25rem; }
+.page-hero h1 { margin: .25rem 0; font-size: clamp(1.75rem, 3vw, 2.5rem); }
+.page-hero p { color: #64748b; margin: 0; }
+.eyebrow { color: #e85d04; font-size: .75rem; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; }
+.summary-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; margin-bottom: 1rem; }
+.summary-card { background: linear-gradient(135deg, #1e293b, #334155); border-radius: 14px; color: white; padding: 1.25rem; }
+.summary-card span { color: #cbd5e1; display: block; font-size: .875rem; }
+.summary-card strong { display: block; font-size: 1.65rem; margin-top: .25rem; }
+.filters { align-items: end; display: grid; gap: .75rem; grid-template-columns: 1.3fr 1fr 1fr auto auto; margin-bottom: 1.25rem; padding: 1rem; }
+.filters label span { display: block; font-size: .8rem; font-weight: 700; margin-bottom: .35rem; }
+.filters input, .filters select { border: 1px solid #dbe2ea; border-radius: 8px; min-height: 42px; padding: .5rem .65rem; width: 100%; }
+.table-card { background: white; border: 1px solid #e5e7eb; border-radius: 14px; overflow: hidden; }
+.table-wrap { overflow-x: auto; }
+table { border-collapse: collapse; min-width: 760px; width: 100%; }
+th, td { border-bottom: 1px solid #edf0f3; padding: .9rem 1rem; text-align: left; }
+th { background: #f8fafc; color: #64748b; font-size: .75rem; letter-spacing: .04em; text-transform: uppercase; }
+.status { border-radius: 999px; display: inline-block; font-size: .75rem; font-weight: 700; padding: .3rem .6rem; white-space: nowrap; }
+.status-pending { background: #fff7ed; color: #c2410c; }
+.status-confirmed { background: #eff6ff; color: #1d4ed8; }
+.status-completed { background: #ecfdf5; color: #047857; }
+.status-cancelled { background: #fef2f2; color: #b91c1c; }
+.loading-state, .empty-state { padding: 3rem 1rem; text-align: center; }
+.empty-state span { font-size: 2rem; }
+.pagination { align-items: center; display: flex; justify-content: center; gap: 1rem; margin-top: 1.25rem; }
+@media (max-width: 850px) { .filters { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 560px) { .summary-grid, .filters { grid-template-columns: 1fr; } }
