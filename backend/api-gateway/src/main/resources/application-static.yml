@@ -1,0 +1,33 @@
+# Static routing demonstration (course part 4, method 2).
+# Run with: mvn spring-boot:run -Dspring-boot.run.profiles=static
+# Eureka is disabled because static routes target fixed host/port addresses.
+spring:
+  cloud:
+    gateway:
+      server:
+        webflux:
+          routes:
+            - id: marketplace-service-static
+              uri: http://localhost:8081
+              predicates:
+                - Path=/api/v1/listings/**,/api/v1/orders/**
+            - id: dispatch-service-static
+              uri: http://localhost:8082
+              predicates:
+                - Path=/api/v1/providers/**,/api/v1/service-requests/**
+            - id: marketplace-service-docs-static
+              uri: http://localhost:8081
+              predicates:
+                - Path=/marketplace-service/v3/api-docs
+              filters:
+                - RewritePath=/marketplace-service/v3/api-docs, /v3/api-docs
+            - id: dispatch-service-docs-static
+              uri: http://localhost:8082
+              predicates:
+                - Path=/dispatch-service/v3/api-docs
+              filters:
+                - RewritePath=/dispatch-service/v3/api-docs, /v3/api-docs
+
+eureka:
+  client:
+    enabled: false

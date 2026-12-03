@@ -28,7 +28,7 @@ export interface DispatchRequest {
 }
 
 export interface DispatchProvider {
-  id: string;
+  id: number;
   name: string;
   vehicle: string;
   rating: number;
@@ -36,6 +36,74 @@ export interface DispatchProvider {
   position: GeoPoint;
   distanceKm: number;
   etaMinutes: number;
+}
+
+export type ProviderStatus = 'AVAILABLE' | 'BUSY' | 'OFFLINE';
+
+export type ServiceRequestStatus =
+  | 'REQUESTED'
+  | 'ASSIGNED'
+  | 'EN_ROUTE'
+  | 'ARRIVED'
+  | 'COMPLETED'
+  | 'CANCELLED';
+
+export interface ProviderSummaryApi {
+  id: number;
+  name: string;
+  phone: string;
+  vehicle: string;
+  rating: number;
+  status: ProviderStatus;
+}
+
+export interface NearbyProviderApi extends ProviderSummaryApi {
+  currentLat: number;
+  currentLng: number;
+  distanceKm: number;
+  etaMinutes: number;
+}
+
+export interface AssignmentApi {
+  id: number;
+  provider: ProviderSummaryApi;
+  distanceKm: number;
+  etaMinutes: number;
+  progressPercent: number;
+  currentLat: number;
+  currentLng: number;
+  assignedAt: string;
+  startedAt: string | null;
+}
+
+export interface ServiceRequestApi {
+  id: number;
+  customerId: string;
+  serviceType: ServiceType;
+  pickupLabel: string;
+  pickupAddress: string;
+  pickupLat: number;
+  pickupLng: number;
+  destination: string | null;
+  vehicle: string | null;
+  description: string;
+  status: ServiceRequestStatus;
+  assignment: AssignmentApi | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface TrackingUpdateApi {
+  requestId: number;
+  assignmentId: number;
+  providerId: number;
+  providerName: string;
+  requestStatus: ServiceRequestStatus;
+  latitude: number;
+  longitude: number;
+  progressPercent: number;
+  etaMinutes: number;
+  recordedAt: string;
 }
 
 export interface ServiceTypeOption {

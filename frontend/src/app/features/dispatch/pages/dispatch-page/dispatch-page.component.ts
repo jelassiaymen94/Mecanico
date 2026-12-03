@@ -9,7 +9,9 @@ import {
   signal,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { Subscription } from 'rxjs';
+import { Subscription, switchMap } from 'rxjs';
+import { apiErrorMessage } from '../../../../core/utils/http-error';
+import { environment } from '../../../../../environments/environment';
 import { DispatchMapComponent } from '../../components/dispatch-map/dispatch-map.component';
 import { DispatchRequestFormComponent } from '../../components/dispatch-request-form/dispatch-request-form.component';
 import { ProviderCardComponent } from '../../components/provider-card/provider-card.component';
@@ -20,8 +22,9 @@ import {
   GeoPoint,
   PICKUP_POINTS,
   SERVICE_TYPE_LABELS,
+  TrackingUpdateApi,
 } from '../../models/dispatch.models';
-import { DispatchMockService } from '../../services/dispatch-mock.service';
+import { DispatchService } from '../../services/dispatch.service';
 
 @Component({
   selector: 'app-dispatch-page',
@@ -36,7 +39,7 @@ import { DispatchMockService } from '../../services/dispatch-mock.service';
   styleUrl: './dispatch-page.component.css',
 })
 export class DispatchPageComponent implements OnInit, OnDestroy {
-  private readonly dispatchMockService = inject(DispatchMockService);
+  private readonly dispatchService = inject(DispatchService);
   private readonly destroyRef = inject(DestroyRef);
 
   readonly defaultPickup = PICKUP_POINTS[0];
@@ -50,8 +53,12 @@ export class DispatchPageComponent implements OnInit, OnDestroy {
   readonly selectedProvider = signal<DispatchProvider | null>(null);
   readonly assignedProvider = signal<DispatchProvider | null>(null);
   readonly trackingPosition = signal<GeoPoint | null>(null);
+  readonly trackingProgress = signal(0);
+  readonly trackingEta = signal<number | null>(null);
+  readonly activeRequestId = signal<number | null>(null);
   readonly phase = signal<DispatchPhase>('idle');
   readonly loadingProviders = signal(false);
+  readonly assigning = signal(false);
   readonly error = signal<string | null>(null);
 
   readonly serviceLabel = computed(() => {
@@ -79,13 +86,17 @@ export class DispatchPageComponent implements OnInit, OnDestroy {
       case 'providers':
         return 30;
       case 'tracking':
-        return 68;
+        return this.trackingProgress();
       case 'arrived':
         return 100;
       default:
         return 0;
     }
   });
+
+  readonly remainingEta = computed(
+    () => this.trackingEta() ?? this.assignedProvider()?.etaMinutes ?? 0,
+  );
 
   private trackingSubscription?: Subscription;
 
@@ -94,13 +105,15 @@ export class DispatchPageComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
-    this.trackingSubscription?.unsubscribe();
+    this.stopTracking();
   }
 
   handleRequest(request: DispatchRequest): void {
-    this.trackingSubscription?.unsubscribe();
-    this.trackingSubscription = undefined;
+    if (this.phase() !== 'idle') {
+      return;
+    }
 
+    this.stopTracking();
     this.request.set(request);
     this.pickup.set({
       lat: request.pickup.lat,
@@ -109,10 +122,32 @@ export class DispatchPageComponent implements OnInit, OnDestroy {
     this.selectedProvider.set(null);
     this.assignedProvider.set(null);
     this.trackingPosition.set(null);
+    this.trackingProgress.set(0);
+    this.trackingEta.set(null);
+    this.activeRequestId.set(null);
     this.providers.set([]);
     this.phase.set('searching');
+    this.error.set(null);
 
-    this.loadProviders(this.pickup(), true);
+    this.dispatchService
+      .createServiceRequest(request)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (created) => {
+          this.activeRequestId.set(created.id);
+          this.loadProviders(this.pickup(), true);
+        },
+        error: (error) => {
+          this.error.set(
+            apiErrorMessage(
+              error,
+              'Impossible de créer la demande de dépannage.',
+              environment.dispatchApiBaseUrl,
+            ),
+          );
+          this.phase.set('idle');
+        },
+      });
   }
 
   selectProvider(provider: DispatchProvider): void {
@@ -125,41 +160,84 @@ export class DispatchPageComponent implements OnInit, OnDestroy {
 
   confirmProvider(): void {
     const provider = this.selectedProvider();
-    const request = this.request();
+    const requestId = this.activeRequestId();
 
-    if (!provider || !request) {
+    if (!provider || !requestId || this.phase() !== 'providers' || this.assigning()) {
       return;
     }
 
-    this.assignedProvider.set(provider);
-    this.trackingPosition.set(provider.position);
-    this.phase.set('tracking');
+    this.assigning.set(true);
+    this.error.set(null);
 
-    this.trackingSubscription?.unsubscribe();
-    this.trackingSubscription = this.dispatchMockService
-      .trackProvider(provider, this.pickup())
+    this.dispatchService
+      .assignProvider(requestId, provider.id)
+      .pipe(
+        switchMap((response) => {
+          const assignment = response.assignment;
+          if (!assignment) {
+            throw new Error('Assignment missing from dispatch response');
+          }
+
+          const assigned: DispatchProvider = {
+            ...provider,
+            distanceKm: assignment.distanceKm,
+            etaMinutes: assignment.etaMinutes,
+            position: {
+              lat: assignment.currentLat,
+              lng: assignment.currentLng,
+            },
+          };
+
+          this.assignedProvider.set(assigned);
+          this.trackingPosition.set({
+            lat: assignment.currentLat,
+            lng: assignment.currentLng,
+          });
+          this.trackingProgress.set(assignment.progressPercent);
+          this.trackingEta.set(assignment.etaMinutes);
+
+          return this.dispatchService.startServiceRequest(requestId);
+        }),
+        takeUntilDestroyed(this.destroyRef),
+      )
       .subscribe({
-        next: (position) => this.trackingPosition.set(position),
-        complete: () => this.phase.set('arrived'),
+        next: () => {
+          this.assigning.set(false);
+          this.phase.set('tracking');
+          this.startLiveTracking(requestId);
+        },
+        error: (error) => {
+          this.assigning.set(false);
+          this.error.set(
+            apiErrorMessage(
+              error,
+              'Impossible d’assigner ce dépanneur.',
+              environment.dispatchApiBaseUrl,
+            ),
+          );
+        },
       });
   }
 
   reset(): void {
-    this.trackingSubscription?.unsubscribe();
-    this.trackingSubscription = undefined;
+    this.stopTracking();
 
     this.request.set(null);
     this.selectedProvider.set(null);
     this.assignedProvider.set(null);
     this.trackingPosition.set(null);
+    this.trackingProgress.set(0);
+    this.trackingEta.set(null);
     this.phase.set('idle');
+    this.assigning.set(false);
     this.pickup.set({
       lat: this.defaultPickup.lat,
       lng: this.defaultPickup.lng,
     });
     this.providers.set([]);
+    this.error.set(null);
 
-    this.loadProviders(this.defaultPickup, false);
+    this.cancelActiveRequest(() => this.loadProviders(this.defaultPickup, false));
   }
 
   private loadProviders(pickup: GeoPoint, searching: boolean): void {
@@ -170,24 +248,101 @@ export class DispatchPageComponent implements OnInit, OnDestroy {
       this.phase.set('searching');
     }
 
-    this.dispatchMockService
-      .getProviders(pickup)
+    this.dispatchService
+      .getNearbyProviders(pickup)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (providers) => {
           this.providers.set(providers);
           this.loadingProviders.set(false);
+
           if (searching) {
-            this.phase.set('providers');
+            if (providers.length > 0) {
+              this.phase.set('providers');
+            } else {
+              this.cancelActiveRequest();
+              this.phase.set('idle');
+              this.error.set('Aucun dépanneur disponible pour le moment. Réessaie dans quelques instants.');
+            }
           }
         },
-        error: () => {
-          this.error.set('Impossible de charger les dépanneurs simulés.');
+        error: (error) => {
+          this.error.set(
+            apiErrorMessage(
+              error,
+              'Impossible de charger les dépanneurs.',
+              environment.dispatchApiBaseUrl,
+            ),
+          );
           this.loadingProviders.set(false);
+
           if (searching) {
+            this.cancelActiveRequest();
             this.phase.set('idle');
           }
         },
       });
+  }
+
+  private startLiveTracking(requestId: number): void {
+    this.stopTracking();
+
+    this.trackingSubscription = this.dispatchService
+      .trackServiceRequest(requestId)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (update) => this.handleTrackingUpdate(update),
+        error: () => {
+          this.error.set(
+            'Le suivi en direct est interrompu. Vérifie que dispatch-service est démarré sur http://localhost:8082.',
+          );
+        },
+      });
+  }
+
+  private handleTrackingUpdate(update: TrackingUpdateApi): void {
+    this.trackingPosition.set({
+      lat: update.latitude,
+      lng: update.longitude,
+    });
+    this.trackingProgress.set(update.progressPercent);
+    this.trackingEta.set(update.etaMinutes);
+
+    if (update.requestStatus === 'ARRIVED') {
+      this.phase.set('arrived');
+      this.stopTracking();
+      return;
+    }
+
+    if (update.requestStatus === 'CANCELLED' || update.requestStatus === 'COMPLETED') {
+      this.error.set('La demande a été clôturée.');
+      this.stopTracking();
+    }
+  }
+
+  private cancelActiveRequest(onDone?: () => void): void {
+    const requestId = this.activeRequestId();
+    this.activeRequestId.set(null);
+
+    if (!requestId) {
+      onDone?.();
+      return;
+    }
+
+    this.dispatchService
+      .cancelServiceRequest(requestId)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => onDone?.(),
+        error: () => {
+          // The request may already be completed; resetting the UI is still safe.
+          onDone?.();
+        },
+      });
+  }
+
+  private stopTracking(): void {
+    this.trackingSubscription?.unsubscribe();
+    this.trackingSubscription = undefined;
   }
 }

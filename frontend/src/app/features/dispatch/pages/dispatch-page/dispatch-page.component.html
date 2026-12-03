@@ -6,15 +6,17 @@
         <h1>Une panne ? Un dépanneur arrive.</h1>
         <p>
           Décris ton problème, choisis un prestataire et suis son trajet en direct sur la carte.
-          Les dépanneurs et les positions sont simulés pour cette démo.
+          Les dépanneurs et les positions proviennent du service de dispatch.
         </p>
       </div>
-      <span class="demo-pill"><span class="live-dot"></span> Mode démo</span>
+      <span class="demo-pill"><span class="live-dot"></span> Backend connecté</span>
     </header>
 
     <div class="dispatch-layout">
       <div class="left-column">
-        <app-dispatch-request-form (requestSubmitted)="handleRequest($event)" />
+        @if (phase() === 'idle') {
+          <app-dispatch-request-form (requestSubmitted)="handleRequest($event)" />
+        }
 
         @if (error()) {
           <div class="alert alert-error" role="alert">{{ error() }}</div>
@@ -25,7 +27,7 @@
             <span class="spinner" aria-hidden="true"></span>
             <div>
               <strong>Recherche de dépanneurs autour de vous...</strong>
-              <p>Les positions simulées sont en cours de chargement.</p>
+              <p>Le service de dispatch recherche les prestataires disponibles.</p>
             </div>
           </div>
         }
@@ -64,8 +66,13 @@
                     </span>
                   </div>
                 </div>
-                <button class="btn btn-primary" type="button" (click)="confirmProvider()">
-                  Confirmer l’assignation
+                <button
+                  class="btn btn-primary"
+                  type="button"
+                  (click)="confirmProvider()"
+                  [disabled]="assigning()"
+                >
+                  {{ assigning() ? 'Assignation...' : 'Confirmer l’assignation' }}
                 </button>
               } @else {
                 <p>Sélectionne un dépanneur sur la carte ou dans la liste pour lancer le suivi.</p>
@@ -84,7 +91,7 @@
                 </h2>
               </div>
               @if (assignedProvider(); as assigned) {
-                <span class="eta-badge">{{ assigned.etaMinutes }} min</span>
+                <span class="eta-badge">{{ remainingEta() }} min</span>
               }
             </div>
 
@@ -192,8 +199,9 @@
         <div class="card demo-note">
           <span class="demo-note-icon" aria-hidden="true">ⓘ</span>
           <p>
-            <strong>Mode démo.</strong> Les dépanneurs, distances et déplacements sont générés côté
-            frontend. Le backend dispatch sera branché à l’étape suivante.
+            <strong>Mode démo.</strong> Les dépanneurs et les positions viennent de
+            <code>dispatch-service</code> (port 8082). Le trajet est simulé côté serveur et diffusé
+            en temps réel par SSE.
           </p>
         </div>
       </aside>

@@ -7,8 +7,10 @@ import com.mecanico.marketplace.entity.ListingCategory;
 import com.mecanico.marketplace.entity.ListingStatus;
 import com.mecanico.marketplace.service.ListingService;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.web.PageableDefault;
@@ -36,6 +38,7 @@ public class ListingController {
     }
 
     @PostMapping
+    @ApiResponse(responseCode = "201", description = "Successful creation")
     @ResponseStatus(HttpStatus.CREATED)
     @Operation(summary = "Create a listing")
     public ListingResponse create(@Valid @RequestBody ListingRequest request) {
@@ -43,12 +46,15 @@ public class ListingController {
     }
 
     @GetMapping("/{id}")
+    @ApiResponse(responseCode = "200", description = "Successful retrieval")
+    @ApiResponse(responseCode = "404", description = "Listing not found")
     @Operation(summary = "Get a listing by id")
     public ListingResponse get(@PathVariable Long id) {
         return listingService.get(id);
     }
 
     @GetMapping
+    @ApiResponse(responseCode = "200", description = "Successful listing with pagination")
     @Operation(summary = "List listings with pagination and filters")
     public PageResponse<ListingResponse> list(
             @RequestParam(required = false) ListingCategory category,
@@ -56,18 +62,21 @@ public class ListingController {
             @RequestParam(required = false) ListingStatus status,
             @RequestParam(required = false) String sellerId,
             @RequestParam(required = false) String q,
-            @PageableDefault(size = 20, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable
+            @ParameterObject @PageableDefault(size = 20, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable
     ) {
         return listingService.list(category, city, status, sellerId, q, pageable);
     }
 
     @PutMapping("/{id}")
+    @ApiResponse(responseCode = "200", description = "Successful update")
+    @ApiResponse(responseCode = "404", description = "Listing not found")
     @Operation(summary = "Update a listing")
     public ListingResponse update(@PathVariable Long id, @Valid @RequestBody ListingRequest request) {
         return listingService.update(id, request);
     }
 
     @DeleteMapping("/{id}")
+    @ApiResponse(responseCode = "204", description = "No content")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @Operation(summary = "Delete a listing")
     public void delete(@PathVariable Long id) {
