@@ -1,0 +1,9 @@
+/data/
+/backend/request-service/data/
+*.mv.db
+*.trace.db
+target/
+node_modules/
+*.iml
+.idea/
+.vscode/
