@@ -71,7 +71,15 @@ public class DemoDataSeeder implements CommandLineRunner {
                     (long) ((i % 4) + 1),
                     Instant.now().minus(Duration.ofDays(i + 2))));
         }
-        log.info("Demo seed: 6 completed requests registered");
+        // The 12 demo reviews below consume requests 2001..2012.
+        for (int i = 0; i < 12; i++) {
+            completedRequestRepository.save(new CompletedRequest(
+                    2001L + i,
+                    (long) ((i % 6) + 1),
+                    (long) ((i % 6) + 1),
+                    Instant.now().minus(Duration.ofDays(i + 2))));
+        }
+        log.info("Demo seed: 18 completed requests registered");
     }
 
     private void seedReviews() {
@@ -103,6 +111,10 @@ public class DemoDataSeeder implements CommandLineRunner {
                 review.moderate(ReviewStatus.REJECTED, "Spam", 1L);
             }
             Review saved = reviewRepository.save(review);
+            completedRequestRepository.findByRequestId(saved.getRequestId()).ifPresent(completed -> {
+                completed.markReviewed(saved.getId());
+                completedRequestRepository.save(completed);
+            });
 
             if (i < 3) {
                 replyRepository.save(new ReviewReply(
