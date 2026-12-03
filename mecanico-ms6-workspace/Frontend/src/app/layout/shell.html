@@ -1,0 +1,101 @@
+<div class="app-shell" [class.sidebar-open]="mobileOpen()">
+  <aside class="sidebar">
+    <div class="sidebar-brand">
+      <span class="brand-mark"><i class="bi bi-car-front-fill"></i></span>
+      <span>
+        <strong>Mecanico</strong>
+        <small>Assistance &amp; Facturation</small>
+      </span>
+    </div>
+
+    <nav class="sidebar-nav">
+      <span class="nav-caption">Conducteur</span>
+      @for (item of clientNavItems; track item.path) {
+        <a
+          class="nav-link-app"
+          [routerLink]="item.path"
+          routerLinkActive="active"
+          (click)="closeSidebar()"
+        >
+          <i class="bi" [class]="'bi ' + item.icon"></i>
+          <span>{{ item.label }}</span>
+        </a>
+      }
+
+      <span class="nav-caption mt-caption">Espace Garage</span>
+      @for (item of garageNavItems; track item.path) {
+        <a
+          class="nav-link-app"
+          [routerLink]="item.path"
+          routerLinkActive="active"
+          (click)="closeSidebar()"
+        >
+          <i class="bi" [class]="'bi ' + item.icon"></i>
+          <span>{{ item.label }}</span>
+        </a>
+      }
+
+      <div class="sidebar-cta">
+        <span class="cta-icon"><i class="bi bi-lightning-charge"></i></span>
+        <div>
+          <strong>Devis Express</strong>
+          <small>Tarif garanti en 10s</small>
+        </div>
+        <a routerLink="/billing/quotes" class="cta-link" (click)="closeSidebar()" aria-label="Calculer un devis">
+          <i class="bi bi-arrow-right"></i>
+        </a>
+      </div>
+    </nav>
+
+    <div class="sidebar-foot">
+      <div class="sidebar-user">
+        <span class="avatar">AB</span>
+        <div class="sidebar-user-text">
+          <strong>{{ userContext.getClientName(selectedClientId()) }}</strong>
+          <small>{{ userContext.getGarageName(selectedProviderId()) }}</small>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <div class="sidebar-backdrop" (click)="closeSidebar()"></div>
+
+  <div class="app-main">
+    <header class="topbar">
+      <button type="button" class="hamburger" (click)="toggleSidebar()" aria-label="Toggle navigation">
+        <i class="bi bi-list"></i>
+      </button>
+      <div class="topbar-title">
+        <h2>{{ pageTitle() }}</h2>
+        <span>{{ userContext.getClientName(selectedClientId()) }} · {{ userContext.getGarageName(selectedProviderId()) }}</span>
+      </div>
+      <div class="topbar-actions">
+        <select
+          class="shell-select"
+          [ngModel]="selectedClientId()"
+          (ngModelChange)="onClientChange($event)"
+          aria-label="Conducteur actif"
+        >
+          @for (c of userContext.clients; track c.id) {
+            <option [ngValue]="c.id">{{ c.displayLabel }}</option>
+          }
+        </select>
+
+        <select
+          class="shell-select"
+          [ngModel]="selectedProviderId()"
+          (ngModelChange)="onProviderChange($event)"
+          aria-label="Atelier actif"
+        >
+          @for (g of userContext.garages; track g.id) {
+            <option [ngValue]="g.id">{{ g.name }}</option>
+          }
+        </select>
+      </div>
+    </header>
+
+    <main class="page-content">
+      <router-outlet />
+    </main>
+  </div>
+</div>
