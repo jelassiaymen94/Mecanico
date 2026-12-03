@@ -1,0 +1,67 @@
+classDiagram
+  direction LR
+
+  class Review {
+    String id
+    Long requestId
+    Long customerId
+    Long providerId
+    Integer stars
+    String comment
+    ReviewSource source
+    ReviewStatus status
+    String flagReason
+    Long flaggedBy
+    Instant flaggedAt
+    String moderationComment
+    Long moderatedBy
+    Instant moderatedAt
+    Instant createdAt
+    Instant updatedAt
+  }
+
+  class ReviewReply {
+    String id
+    String reviewId
+    Long providerId
+    String message
+    Instant repliedAt
+    Instant updatedAt
+  }
+
+  class CompletedRequest {
+    String id
+    Long requestId
+    Long customerId
+    Long providerId
+    Instant completedAt
+    String reviewId
+  }
+
+  class ReviewStatus {
+    <<enumeration>>
+    PENDING
+    PUBLISHED
+    FLAGGED
+    REMOVED
+    REJECTED
+  }
+
+  class ReviewSource {
+    <<enumeration>>
+    CLIENT
+    PROVIDER
+  }
+
+  class ProviderRating {
+    <<computed>>
+    Long providerId
+    double averageStars
+    long totalReviews
+  }
+
+  Review "1" --> "0..1" ReviewReply : réponse
+  Review --> ReviewStatus : statut
+  Review --> ReviewSource : origine
+  CompletedRequest "1" --> "0..1" Review : évalue
+  Review ..> ProviderRating : agrège

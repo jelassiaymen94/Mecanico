@@ -78,12 +78,15 @@ Mecanico/
 │   ├── api-gateway/                  # Spring Cloud Gateway (port 8084)
 │   ├── eureka-server/                # Registre Eureka (port 8761)
 │   ├── marketplace-service/          # Spring Boot MS3 Marketplace (port 8081)
+│   ├── review-service/               # Spring Boot MS5 Review & Rating (port 8085, MongoDB)
 │   └── vehicle-passport-service/     # Spring Boot MS1 (port 8082)
 ├── Database/
 │   └── 02_mecanico_vehicle_passport_db.sql
 ├── Documentation/
-│   ├── architecture.md               # contrat API, modèle, règles, sécurité
+│   ├── architecture.md               # MS1 : contrat API, modèle, règles, sécurité
+│   ├── architecture-ms5.md           # MS5 : avis, notation, modération
 │   ├── Diagrams/ms1-class-diagram.mmd
+│   ├── Diagrams/ms5-class-diagram.mmd
 │   └── Presentation/
 ├── Frontend/                         # Angular Vehicle Passport + MS3 Marketplace/Dépannage (port 4201)
 └── README.md
@@ -101,12 +104,18 @@ Mecanico-Users/
 
 ## Bases de données
 
-Deux schémas MySQL indépendants :
+Les services MS1 et Users utilisent deux schémas MySQL indépendants :
 
 | Base | Script | Service |
 |---|---|---|
 | `mecanico_users_db` | `Mecanico-Users/Database/01_mecanico_users_db.sql` | Users :8083 |
 | `mecanico_vehicle_passport_db` | `Mecanico/Database/02_mecanico_vehicle_passport_db.sql` | Passport :8082 |
+
+MS5 Review & Rating utilise MongoDB :
+
+| Base | Service | Création |
+|---|---|---|
+| `mecanico_review_db` | Review :8085 | Automatique au premier démarrage (Spring Data, index compris) |
 
 ### Import avec WAMP
 
@@ -149,6 +158,7 @@ docker compose ps                             # attendre l'état "healthy"
 |---|---|
 | http://localhost:4201 | Front-end Angular |
 | http://localhost:8084 | API Gateway (point d'entrée unique des API) |
+| http://localhost:8085 | MS5 Review & Rating (direct, Swagger) |
 | http://localhost:8761 | Eureka (services enregistrés) |
 | http://localhost:8180 | Keycloak (realm `mecanico`, console `admin` / `admin`) |
 | http://localhost:15672 | RabbitMQ (`guest` / `guest`) |
@@ -279,6 +289,10 @@ Grades : `EXCELLENT ≥ 85`, `GOOD ≥ 70`, `FAIR ≥ 50`, `POOR < 50`.
   modèle de données, contrat API complet, règles de sécurité et de calcul.
 - [`Documentation/Diagrams/ms1-class-diagram.mmd`](Documentation/Diagrams/ms1-class-diagram.mmd) —
   diagramme de classes Mermaid.
+- [`Documentation/architecture-ms5.md`](Documentation/architecture-ms5.md) — MS5 Review & Rating :
+  cycle de vie des avis, API, événements RabbitMQ, modération et pages Angular.
+- [`Documentation/Diagrams/ms5-class-diagram.mmd`](Documentation/Diagrams/ms5-class-diagram.mmd) —
+  diagramme de classes MS5.
 - `Backend/vehicle-passport-service/README.md` — guide du backend.
 - `Frontend/README.md` — guide du portail Angular.
 - `../Mecanico-Users/README.md` — service Users, comptes, rôles et administration.
