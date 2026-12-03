@@ -1,0 +1,217 @@
+/* ==========================================================================
+   MECANICO DESIGN SYSTEM — WARM WORKSHOP LIGHT PALETTE (Semaine 5 MT-41)
+   No AI clichés: Real editorial automotive craft, tabular numbers, crisp borders
+   ========================================================================== */
+
+:root {
+  --bg-canvas: #F8F7F4;
+  --bg-card: #FFFFFF;
+  --bg-subtle: #F2EFE9;
+  --bg-hover: #EBE7DF;
+
+  --border-hairline: #E5E2DC;
+  --border-strong: #D1CCC2;
+
+  --text-main: #18181B;
+  --text-muted: #64748B;
+  --text-subtle: #94A3B8;
+
+  /* MECANICO Brand Crimson Red */
+  --crimson-red: #C81E1E;
+  --crimson-dark: #9E1515;
+  --crimson-light: #FDF2F2;
+  --crimson-border: #FCA5A5;
+
+  /* Status Colors */
+  --status-pending-text: #B45309;
+  --status-pending-bg: #FFFBEB;
+  --status-pending-border: #FDE68A;
+
+  --status-paid-text: #065F46;
+  --status-paid-bg: #ECFDF5;
+  --status-paid-border: #A7F3D0;
+
+  --status-issued-text: #1D4ED8;
+  --status-issued-bg: #EFF6FF;
+  --status-issued-border: #BFDBFE;
+
+  --status-refunded-text: #4338CA;
+  --status-refunded-bg: #EEF2FF;
+  --status-refunded-border: #C7D2FE;
+
+  --status-cancelled-text: #991B1B;
+  --status-cancelled-bg: #FEF2F2;
+  --status-cancelled-border: #FECACA;
+
+  /* Typography */
+  --font-heading: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-body: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: 'JetBrains Mono', monospace;
+
+  /* Shadows */
+  --shadow-sm: 0 1px 2px 0 rgba(24, 24, 27, 0.04);
+  --shadow-md: 0 4px 6px -1px rgba(24, 24, 27, 0.06), 0 2px 4px -2px rgba(24, 24, 27, 0.04);
+  --shadow-lg: 0 10px 15px -3px rgba(24, 24, 27, 0.08), 0 4px 6px -4px rgba(24, 24, 27, 0.04);
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  background-color: var(--bg-canvas);
+  color: var(--text-main);
+  font-family: var(--font-body);
+  font-size: 14px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1, h2, h3, h4, h5, h6 {
+  font-family: var(--font-heading);
+  color: var(--text-main);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.mono-nums {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum";
+}
+
+/* Common UI Components */
+.card {
+  background: var(--bg-card);
+  border: 1px solid var(--border-hairline);
+  border-radius: 8px;
+  box-shadow: var(--shadow-sm);
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 9999px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  font-family: var(--font-mono);
+}
+
+.badge-pending {
+  background: var(--status-pending-bg);
+  color: var(--status-pending-text);
+  border: 1px solid var(--status-pending-border);
+}
+
+.badge-paid {
+  background: var(--status-paid-bg);
+  color: var(--status-paid-text);
+  border: 1px solid var(--status-paid-border);
+}
+
+.badge-issued {
+  background: var(--status-issued-bg);
+  color: var(--status-issued-text);
+  border: 1px solid var(--status-issued-border);
+}
+
+.badge-refunded {
+  background: var(--status-refunded-bg);
+  color: var(--status-refunded-text);
+  border: 1px solid var(--status-refunded-border);
+}
+
+.badge-cancelled {
+  background: var(--status-cancelled-bg);
+  color: var(--status-cancelled-text);
+  border: 1px solid var(--status-cancelled-border);
+}
+
+/* Button styles */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 8px 16px;
+  font-size: 13px;
+  font-weight: 600;
+  font-family: var(--font-body);
+  border-radius: 6px;
+  cursor: pointer;
+  transition: all 0.15s ease-in-out;
+  border: 1px solid transparent;
+  text-decoration: none;
+}
+
+.btn-primary {
+  background: var(--crimson-red);
+  color: #FFFFFF;
+}
+
+.btn-primary:hover:not(:disabled) {
+  background: var(--crimson-dark);
+}
+
+.btn-outline {
+  background: transparent;
+  color: var(--text-main);
+  border: 1px solid var(--border-strong);
+}
+
+.btn-outline:hover:not(:disabled) {
+  background: var(--bg-subtle);
+}
+
+.btn-ghost {
+  background: transparent;
+  color: var(--text-muted);
+}
+
+.btn-ghost:hover:not(:disabled) {
+  color: var(--text-main);
+  background: var(--bg-subtle);
+}
+
+.btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* Inputs */
+.form-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.form-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.form-input, .form-select {
+  padding: 8px 12px;
+  border: 1px solid var(--border-hairline);
+  border-radius: 6px;
+  background: #FFFFFF;
+  color: var(--text-main);
+  font-family: var(--font-body);
+  font-size: 14px;
+  outline: none;
+  transition: border-color 0.15s;
+}
+
+.form-input:focus, .form-select:focus {
+  border-color: var(--crimson-red);
+  box-shadow: 0 0 0 1px var(--crimson-red);
+}

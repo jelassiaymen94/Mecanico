@@ -1,0 +1,4 @@
+[8360:22348:1120/102011.779:INFO:components\enterprise\browser\controller\chrome_browser_cloud_management_controller.cc:247] No machine level policy manager exists.
+[8360:22348:1120/102012.487:INFO:CONSOLE:733] "[vite] connecting...", source: http://localhost:4200/@vite/client (733)
+[8360:22348:1120/102012.528:INFO:CONSOLE:14502] "Angular is running in development mode.", source: http://localhost:4200/@fs/D:/projet%20micro%20service/mecanico-ms6-workspace/mecanico-frontend/.angular/cache/21.2.30/mecanico-frontend/vite/deps/chunk-JQAOV63I.js?v=7080ff3a (14502)
+[8360:22348:1120/102012.533:INFO:CONSOLE:827] "[vite] connected.", source: http://localhost:4200/@vite/client (827)

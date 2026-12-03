@@ -1,0 +1,202 @@
+package com.mecanico.billing.controller;
+
+import com.mecanico.billing.dto.*;
+import com.mecanico.billing.model.InvoiceStatus;
+import com.mecanico.billing.service.BillingService;
+import com.mecanico.billing.service.InvoicePdfService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.web.PageableDefault;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+import java.math.BigDecimal;
+import java.util.List;
+
+@RestController
+@RequestMapping("/billing")
+@Tag(name = "Billing & Payment API", description = "Endpoints de tarification, facturation, commissions et abonnements (MS6)")
+public class BillingController {
+
+    private final BillingService billingService;
+    private final InvoicePdfService invoicePdfService;
+
+    public BillingController(BillingService billingService, InvoicePdfService invoicePdfService) {
+        this.billingService = billingService;
+        this.invoicePdfService = invoicePdfService;
+    }
+
+    // ==========================================
+    // DEVIS / QUOTES
+    // ==========================================
+
+    @PostMapping("/quote")
+    @Operation(summary = "Générer et sauvegarder un devis de dépannage",
+               description = "Calcule le prix kilométrique (2.50 TND/km), la majoration d'urgence et le montant estimatif total.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "201", description = "Devis calculé et enregistré avec succès"),
+            @ApiResponse(responseCode = "400", description = "Paramètres du devis invalides")
+    })
+    public ResponseEntity<QuoteResponse> calculateQuote(@Valid @RequestBody QuoteRequest request) {
+        QuoteResponse response = billingService.calculateQuote(request);
+        return ResponseEntity.status(HttpStatus.CREATED).body(response);
+    }
+
+    @GetMapping("/quotes")
+    @Operation(summary = "Lister tous les devis émis")
+    public ResponseEntity<List<QuoteResponse>> getAllQuotes() {
+        return ResponseEntity.ok(billingService.getAllQuotes());
+    }
+
+    @GetMapping("/quotes/{id}")
+    @Operation(summary = "Obtenir les détails d'un devis par son identifiant")
+    public ResponseEntity<QuoteResponse> getQuoteById(@PathVariable Long id) {
+        return ResponseEntity.ok(billingService.getQuoteById(id));
+    }
+
+    // ==========================================
+    // FACTURES / INVOICES
+    // ==========================================
+
+    @PostMapping("/invoices")
+    @Operation(summary = "Générer une facture d'intervention",
+               description = "Applique les remises selon l'abonnement du conducteur (GOLD 15%, SILVER 5%) et calcule la commission plateforme (10%).")
+    @ApiResponses({
+            @ApiResponse(responseCode = "201", description = "Facture générée avec succès en statut PENDING"),
+            @ApiResponse(responseCode = "409", description = "Une facture existe déjà pour cette intervention")
+    })
+    public ResponseEntity<InvoiceResponse> generateInvoice(@Valid @RequestBody InvoiceRequest request) {
+        InvoiceResponse response = billingService.generateInvoice(request);
+        return ResponseEntity.status(HttpStatus.CREATED).body(response);
+    }
+
+    @GetMapping("/invoices")
+    @Operation(summary = "Lister toutes les factures")
+    public ResponseEntity<List<InvoiceResponse>> getAllInvoices() {
+        return ResponseEntity.ok(billingService.getAllInvoices());
+    }
+
+    @GetMapping("/invoices/search")
+    @Operation(summary = "Rechercher, filtrer, trier et paginer les factures")
+    public ResponseEntity<Page<InvoiceResponse>> searchInvoices(
+            @RequestParam(required = false) String keyword,
+            @RequestParam(required = false) InvoiceStatus status,
+            @RequestParam(required = false) BigDecimal minTotal,
+            @RequestParam(required = false) BigDecimal maxTotal,
+            @RequestParam(required = false) Long driverId,
+            @PageableDefault(size = 10, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable) {
+        return ResponseEntity.ok(billingService.searchInvoices(keyword, status, minTotal, maxTotal, driverId, pageable));
+    }
+
+    @GetMapping(value = "/invoices/{id}/pdf", produces = MediaType.APPLICATION_PDF_VALUE)
+    @Operation(summary = "Télécharger le reçu PDF officiel d'une facture")
+    public ResponseEntity<byte[]> downloadInvoicePdf(@PathVariable Long id) {
+        InvoiceResponse invoice = billingService.getInvoiceById(id);
+        byte[] pdfBytes = invoicePdfService.generateInvoicePdf(invoice);
+        String filename = InvoicePdfService.formatRefCode(id) + ".pdf";
+        return ResponseEntity.ok()
+                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + filename + "\"")
+                .contentType(MediaType.APPLICATION_PDF)
+                .body(pdfBytes);
+    }
+
+    @GetMapping("/invoices/{id}")
+    @Operation(summary = "Consulter les détails d'une facture par son ID")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Facture trouvée"),
+            @ApiResponse(responseCode = "404", description = "Facture introuvable")
+    })
+    public ResponseEntity<InvoiceResponse> getInvoiceById(@PathVariable Long id) {
+        return ResponseEntity.ok(billingService.getInvoiceById(id));
+    }
+
+    @GetMapping("/invoices/client/{clientId}")
+    @Operation(summary = "Historique des factures d'un client / conducteur")
+    public ResponseEntity<List<InvoiceResponse>> getClientInvoices(@PathVariable Long clientId) {
+        return ResponseEntity.ok(billingService.getClientInvoices(clientId));
+    }
+
+    // ==========================================
+    // STATE MACHINE / TRANSITIONS
+    // ==========================================
+
+    @PutMapping("/invoices/{id}/pay")
+    @Operation(summary = "Marquer une facture comme payée (PAID)",
+               description = "Transition autorisée uniquement depuis les statuts PENDING ou ISSUED.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Facture marquée comme PAID"),
+            @ApiResponse(responseCode = "409", description = "Transition de statut interdite")
+    })
+    public ResponseEntity<InvoiceResponse> payInvoice(@PathVariable Long id) {
+        return ResponseEntity.ok(billingService.markAsPaid(id));
+    }
+
+    @PostMapping("/invoices/{id}/refund")
+    @Operation(summary = "Rembourser une facture réglée (REFUNDED)",
+               description = "Transition autorisée uniquement depuis le statut PAID.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Facture marquée comme REFUNDED"),
+            @ApiResponse(responseCode = "409", description = "Transition de statut interdite")
+    })
+    public ResponseEntity<InvoiceResponse> refundInvoice(@PathVariable Long id) {
+        return ResponseEntity.ok(billingService.refundInvoice(id));
+    }
+
+    @PutMapping("/invoices/{id}/cancel")
+    @Operation(summary = "Annuler une facture (CANCELLED)",
+               description = "Transition autorisée uniquement depuis les statuts PENDING ou DRAFT.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Facture annulée"),
+            @ApiResponse(responseCode = "409", description = "Transition de statut interdite")
+    })
+    public ResponseEntity<InvoiceResponse> cancelInvoice(@PathVariable Long id) {
+        return ResponseEntity.ok(billingService.cancelInvoice(id));
+    }
+
+    // ==========================================
+    // REVENUS & COMMISSIONS PRESTATAIRE
+    // ==========================================
+
+    @GetMapping("/revenue/{providerId}")
+    @Operation(summary = "Synthèse financière et commissions d'un prestataire / garage",
+               description = "Volume brut total, commissions plateforme déduites (10%), net reversé au prestataire et interventions payées.")
+    public ResponseEntity<ProviderRevenueResponse> getProviderRevenue(@PathVariable Long providerId) {
+        return ResponseEntity.ok(billingService.getProviderRevenue(providerId));
+    }
+
+    @GetMapping("/stats")
+    @Operation(summary = "Statistiques globales de facturation par statut, volume brut et commissions")
+    public ResponseEntity<BillingStatsResponse> getBillingStats() {
+        return ResponseEntity.ok(billingService.getBillingStats());
+    }
+
+    // ==========================================
+    // ABONNEMENTS / SUBSCRIPTIONS
+    // ==========================================
+
+    @PostMapping("/subscriptions")
+    @Operation(summary = "Souscrire ou activer un abonnement d'assistance",
+               description = "Active un abonnement (FREE: 0 TND, SILVER: 29 TND, GOLD: 59 TND) pour un conducteur.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "201", description = "Abonnement activé avec succès")
+    })
+    public ResponseEntity<SubscriptionResponse> createSubscription(@Valid @RequestBody SubscriptionRequest request) {
+        SubscriptionResponse response = billingService.createSubscription(request);
+        return ResponseEntity.status(HttpStatus.CREATED).body(response);
+    }
+
+    @GetMapping("/subscriptions/user/{userId}")
+    @Operation(summary = "Consulter l'abonnement actif d'un utilisateur")
+    public ResponseEntity<SubscriptionResponse> getActiveSubscription(@PathVariable Long userId) {
+        return ResponseEntity.ok(billingService.getActiveSubscription(userId));
+    }
+}

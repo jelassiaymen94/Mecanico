@@ -1,0 +1,9 @@
+[8468:8036:1203/100730.872:INFO:components\enterprise\browser\controller\chrome_browser_cloud_management_controller.cc:247] No machine level policy manager exists.
+[8468:8036:1203/100731.281:INFO:CONSOLE:733] "[vite] connecting...", source: http://localhost:4200/@vite/client (733)
+[8468:8036:1203/100731.318:INFO:CONSOLE:14502] "Angular is running in development mode.", source: http://localhost:4200/@fs/D:/projet%20micro%20service/mecanico-ms6-workspace/mecanico-frontend/.angular/cache/21.2.30/mecanico-frontend/vite/deps/chunk-JQAOV63I.js?v=0b9f3425 (14502)
+[8468:8036:1203/100731.323:INFO:CONSOLE:827] "[vite] connected.", source: http://localhost:4200/@vite/client (827)
+[17116:27644:1203/100731.488:ERROR:gpu\command_buffer\service\shared_image\shared_image_manager.cc:260] SharedImageManager::ProduceSkia: Trying to Produce a Skia representation from a non-existent mailbox.
+[17116:27644:1203/100731.489:ERROR:gpu\command_buffer\service\shared_image\shared_image_manager.cc:260] SharedImageManager::ProduceSkia: Trying to Produce a Skia representation from a non-existent mailbox.
+[17116:27644:1203/100731.489:ERROR:gpu\command_buffer\service\shared_image\shared_image_manager.cc:260] SharedImageManager::ProduceSkia: Trying to Produce a Skia representation from a non-existent mailbox.
+[23416:39844:1203/100731.505:WARNING:net\extras\sqlite\sqlite_persistent_store_backend_base.cc:182] Failed to post task from FlushAndNotifyInBackground@net\extras\sqlite\sqlite_persistent_store_backend_base.cc:232 to client_task_runner_.
+[23416:39844:1203/100731.505:WARNING:net\extras\sqlite\sqlite_persistent_store_backend_base.cc:182] Failed to post task from FlushAndNotifyInBackground@net\extras\sqlite\sqlite_persistent_store_backend_base.cc:232 to client_task_runner_.
