@@ -1,0 +1,483 @@
+<div class="admin-container">
+
+  <!-- HEADER -->
+  <div class="admin-header">
+    <div>
+      <span class="badge-admin">Espace professionnel</span>
+      <h2>Gestion des prestataires</h2>
+      <p>Configurez les prestataires, les offres et les disponibilités.</p>
+    </div>
+    <button class="btn-create" (click)="openCreateModal()">
+      + Nouveau prestataire
+    </button>
+  </div>
+
+  <!-- NOTIFICATIONS -->
+  <div *ngIf="successMessage" class="alert-success">
+    {{ successMessage }}
+  </div>
+  <div *ngIf="errorMessage" class="alert-error">
+    {{ errorMessage }}
+  </div>
+
+  <!-- STATS OVERVIEW -->
+  <div class="stats-cards">
+    <div class="stat-card">
+      <span class="stat-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><path d="M4 20V6a2 2 0 0 1 2-2h8l6 6v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2Z"/><path d="M14 4v6h6M8 15h8M8 18h6"/></svg>
+      </span>
+      <div class="stat-info">
+        <span class="stat-number">{{ providers.length }}</span>
+        <span class="stat-title">Prestataires au total</span>
+      </div>
+    </div>
+    <div class="stat-card">
+      <span class="stat-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></svg>
+      </span>
+      <div class="stat-info">
+        <span class="stat-number">{{ getAvailableCount() }}</span>
+        <span class="stat-title">Disponibles</span>
+      </div>
+    </div>
+    <div class="stat-card">
+      <span class="stat-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><path d="m14.7 6.3a5 5 0 0 0-6.5 6.5l-6 6a2 2 0 0 0 2.8 2.8l6-6a5 5 0 0 0 6.5-6.5l-3.2 3.2-3.8-3.8 3.2-3.2Z"/></svg>
+      </span>
+      <div class="stat-info">
+        <span class="stat-number">{{ getMechanicsCount() }}</span>
+        <span class="stat-title">Garages & Mécaniciens</span>
+      </div>
+    </div>
+    <div class="stat-card">
+      <span class="stat-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><path d="M4 17h16v3H4v-3Zm2-9h12l2 7H4l2-7Zm3 1v5m6-5v5M7 22h2m6 0h2"/></svg>
+      </span>
+      <div class="stat-info">
+        <span class="stat-number">{{ getTowingCount() }}</span>
+        <span class="stat-title">Services de remorquage</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- PROVIDERS TABLE -->
+  <div class="table-card">
+    <div class="table-card-header">
+      <div>
+        <h3>Prestataires</h3>
+        <p>{{ getFilteredProviders().length }} résultat{{ getFilteredProviders().length > 1 ? 's' : '' }}</p>
+      </div>
+      <button class="btn-refresh" type="button" (click)="loadProviders()">Actualiser</button>
+    </div>
+
+    <div class="table-toolbar">
+      <label class="admin-search">
+        <span class="sr-only">Rechercher un prestataire</span>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6"/><path d="m16 16 4 4"/></svg>
+        <input type="search" [(ngModel)]="adminSearch" placeholder="Rechercher un prestataire ou une ville">
+      </label>
+      <select class="admin-status-filter" [(ngModel)]="statusFilter" aria-label="Filtrer par statut">
+        <option value="">Tous les statuts</option>
+        <option value="ACTIVE">Actifs</option>
+        <option value="INACTIVE">Inactifs</option>
+        <option value="SUSPENDED">Suspendus</option>
+      </select>
+      <button type="button" class="admin-clear" (click)="resetAdminFilters()">Réinitialiser</button>
+    </div>
+
+    <div *ngIf="loading" class="loading-state">
+      <div class="spinner"></div>
+      <p>Chargement des prestataires...</p>
+    </div>
+
+    <div *ngIf="!loading && getFilteredProviders().length === 0" class="empty-state">
+      <h3>Aucun résultat</h3>
+      <p>Modifiez la recherche ou réinitialisez les filtres.</p>
+      <button class="btn-create" type="button" (click)="resetAdminFilters()">Voir tous les prestataires</button>
+    </div>
+
+    <div *ngIf="!loading && getFilteredProviders().length > 0" class="table-responsive">
+      <table class="admin-table">
+        <thead>
+          <tr>
+            <th>Prestataire</th>
+            <th>Catégorie</th>
+            <th>Ville & Contact</th>
+            <th>Note</th>
+            <th>Disponibilité</th>
+            <th>Statut</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let p of getFilteredProviders()">
+            <td>
+              <div class="provider-cell">
+                <span class="provider-avatar-small" [style.background]="typeLabels[p.type]?.color" [attr.aria-label]="typeLabels[p.type]?.label">
+                  {{ typeLabels[p.type]?.icon }}
+                </span>
+                <span class="provider-main">
+                  <span class="cell-name">{{ p.name }}</span>
+                  <span class="cell-sub">{{ p.type ? typeLabels[p.type]?.label : '' }}</span>
+                </span>
+                <span class="cell-price">Dès {{ p.price || 0 }} TND</span>
+              </div>
+            </td>
+            <td>
+              <span
+                class="category-badge"
+                [style.backgroundColor]="typeLabels[p.type]?.color + '15'"
+                [style.color]="typeLabels[p.type]?.color"
+              >
+                {{ typeLabels[p.type]?.label }}
+              </span>
+            </td>
+            <td>
+              <div>{{ p.city || 'Tunis' }}</div>
+              <div class="cell-sub">{{ p.phone }}</div>
+            </td>
+            <td>
+              <span class="rating-badge">★ {{ p.ratingAvg | number:'1.1-1' }}</span>
+              <span class="cell-sub">({{ p.ratingCount }} avis)</span>
+            </td>
+            <td>
+              <button
+                class="btn-toggle-avail"
+                [class.online]="p.available"
+                [class.offline]="!p.available"
+                (click)="toggleAvailability(p)"
+                title="Cliquer pour changer la disponibilité"
+              >
+                {{ p.available ? 'Disponible' : 'Indisponible' }}
+              </button>
+            </td>
+            <td>
+              <span
+                class="status-pill"
+                [class.active]="p.status === 'ACTIVE'"
+                [class.inactive]="p.status === 'INACTIVE'"
+                [class.suspended]="p.status === 'SUSPENDED'"
+              >
+                {{ p.status }}
+              </span>
+            </td>
+            <td>
+              <div class="action-buttons-group">
+                <button class="btn-action" (click)="openEditModal(p)" title="Modifier les infos">
+                  Modifier
+                </button>
+                <button class="btn-action" (click)="openServicesModal(p)" title="Gérer les offres">
+                  Offres ({{ p.services?.length || 0 }})
+                </button>
+                <button class="btn-action" (click)="openAvailabilityModal(p)" title="Gérer les horaires">
+                  Horaires
+                </button>
+                <button
+                  class="btn-action"
+                  [class.btn-activate]="p.status !== 'ACTIVE'"
+                  [class.btn-danger]="p.status === 'ACTIVE'"
+                  (click)="toggleProviderStatus(p)"
+                  [title]="p.status === 'ACTIVE' ? 'Désactiver le prestataire' : 'Activer le prestataire'"
+                >
+                  {{ p.status === 'ACTIVE' ? 'Désactiver' : 'Activer' }}
+                </button>
+                <button class="btn-action btn-delete" (click)="requestProviderDeletion(p)" title="Supprimer">
+                  Supprimer
+                </button>
+              </div>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div *ngIf="showDeleteConfirm && providerPendingDeletion" class="modal-backdrop" (click)="cancelProviderDeletion()">
+    <section class="modal-window confirm-dialog" role="alertdialog" aria-modal="true" aria-labelledby="delete-confirmation-title" (click)="$event.stopPropagation()">
+      <div class="confirm-icon" aria-hidden="true">!</div>
+      <h3 id="delete-confirmation-title">Supprimer ce prestataire ?</h3>
+      <p>Vous êtes sur le point de supprimer <strong>{{ providerPendingDeletion.name }}</strong>. Cette action est définitive.</p>
+      <div class="modal-footer confirm-actions">
+        <button type="button" class="btn-secondary" (click)="cancelProviderDeletion()">Annuler</button>
+        <button type="button" class="btn-confirm-delete" (click)="confirmProviderDeletion()">Supprimer</button>
+      </div>
+    </section>
+  </div>
+
+  <!-- Prestataire -->
+  <div *ngIf="showProviderModal" class="modal-backdrop" (click)="closeProviderModal()">
+    <div class="modal-window" (click)="$event.stopPropagation()">
+      <button class="modal-close" (click)="closeProviderModal()">✕</button>
+      <h3>{{ editingProvider.id ? 'Modifier le prestataire' : 'Nouveau prestataire' }}</h3>
+      <div *ngIf="errorMessage" class="modal-error" role="alert">
+        {{ errorMessage }}
+      </div>
+      <p class="section-desc">Gérer le catalogue : enregistrer les coordonnées et informations de base.</p>
+
+      <div class="form-grid">
+        <div class="form-group full-width">
+          <label>Nom de l'établissement / prestataire *</label>
+          <input type="text" [(ngModel)]="editingProvider.name" placeholder="ex: Garage Atlas Dépannage" required minlength="2" maxlength="120" />
+        </div>
+
+        <div class="form-group">
+          <label>Catégorie (ProviderType) *</label>
+          <select [(ngModel)]="editingProvider.type">
+            <option *ngFor="let t of providerTypes" [value]="t">
+              {{ typeLabels[t].label }}
+            </option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label>Prix d'appel (À partir de TND)</label>
+          <input type="number" [(ngModel)]="editingProvider.price" min="0" step="1" required />
+        </div>
+
+        <div class="form-group">
+          <label>Téléphone</label>
+          <input type="text" [(ngModel)]="editingProvider.phone" placeholder="+216 20 000 000" required />
+        </div>
+
+        <div class="form-group">
+          <label>Email</label>
+          <input type="email" [(ngModel)]="editingProvider.email" placeholder="contact@prestataire.tn" maxlength="160" />
+        </div>
+
+        <div class="form-group">
+          <label>Ville</label>
+          <input type="text" [(ngModel)]="editingProvider.city" placeholder="Tunis, Sfax, Sousse..." required />
+        </div>
+
+        <div class="form-group">
+          <label>Adresse physique</label>
+          <input type="text" [(ngModel)]="editingProvider.address" placeholder="Rue, quartier..." />
+        </div>
+
+        <div class="form-group">
+          <label>Latitude</label>
+          <input type="number" [(ngModel)]="editingProvider.latitude" min="-90" max="90" step="0.0001" placeholder="33.5731" />
+        </div>
+
+        <div class="form-group">
+          <label>Longitude</label>
+          <input type="number" [(ngModel)]="editingProvider.longitude" min="-180" max="180" step="0.0001" placeholder="10.1815" />
+        </div>
+
+        <div class="form-group">
+          <label>Statut</label>
+          <select [(ngModel)]="editingProvider.status">
+            <option value="ACTIVE">ACTIVE</option>
+            <option value="INACTIVE">INACTIVE</option>
+            <option value="SUSPENDED">SUSPENDED</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label>Disponibilité immédiate</label>
+          <select [(ngModel)]="editingProvider.available">
+            <option [ngValue]="true">Oui (En ligne)</option>
+            <option [ngValue]="false">Non (Indisponible)</option>
+          </select>
+        </div>
+
+        <div class="form-group full-width">
+          <label>Description des prestations</label>
+          <textarea [(ngModel)]="editingProvider.description" rows="3" maxlength="500" placeholder="Présentez vos services, votre matériel et vos points forts..."></textarea>
+        </div>
+        <div class="form-group full-width weekly-form">
+          <label>Horaires hebdomadaires</label>
+          <p class="section-desc">Configurez les horaires visibles par les clients. Les jours sans horaires seront considérés comme fermés.</p>
+          <div class="weekly-form-grid">
+            <div class="weekly-form-row" *ngFor="let slot of weeklySlots">
+              <strong>{{ dayNames[slot.dayOfWeek] }}</strong>
+              <label class="checkbox-inline">
+                <input type="checkbox" [(ngModel)]="slot.available24h" />
+                24 h/24
+              </label>
+              <input
+                type="time"
+                [(ngModel)]="slot.openTime"
+                [disabled]="slot.available24h === true"
+                aria-label="Heure d'ouverture"
+              />
+              <span class="time-separator">à</span>
+              <input
+                type="time"
+                [(ngModel)]="slot.closeTime"
+                [disabled]="slot.available24h === true"
+                aria-label="Heure de fermeture"
+              />
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button class="btn-secondary" (click)="closeProviderModal()">Annuler</button>
+        <button class="btn-create" (click)="saveProvider()">Enregistrer</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Offres -->
+  <div *ngIf="showServicesModal && selectedProviderForServices" class="modal-backdrop" (click)="closeServicesModal()">
+    <div class="modal-window large" (click)="$event.stopPropagation()">
+      <button class="modal-close" (click)="closeServicesModal()">✕</button>
+      <h3>Offres & Tarifs - {{ selectedProviderForServices.name }}</h3>
+      <p class="section-desc">Gérez les services proposés, leurs prix et leur durée estimée.</p>
+
+      <!-- EXISTING SERVICES LIST -->
+      <table class="admin-table">
+        <thead>
+          <tr>
+            <th>Prestation (ServiceType)</th>
+            <th>Prix de base (TND)</th>
+            <th>Prix / km (TND)</th>
+            <th>Durée estimée (min)</th>
+            <th>Actif</th>
+            <th>Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let s of selectedProviderForServices.services">
+            <td><strong>{{ serviceLabels[s.serviceType] || s.serviceType }}</strong></td>
+            <td>{{ s.basePrice || 0 }} TND</td>
+            <td>{{ s.pricePerKm || 0 }} TND/km</td>
+            <td>⏱️ {{ s.estimatedDuration || 30 }} min</td>
+            <td>{{ s.active ? 'Oui' : 'Non' }}</td>
+            <td>
+              <button class="btn-action" (click)="startServiceEdit(s)">Modifier</button>
+              <button class="btn-action btn-delete" (click)="removeService(s.id)">Supprimer</button>
+            </td>
+          </tr>
+          <tr *ngIf="!selectedProviderForServices.services || selectedProviderForServices.services.length === 0">
+            <td colspan="6" style="text-align: center; color: #94a3b8; padding: 1.5rem;">
+              Aucune prestation configurée pour ce prestataire.
+            </td>
+          </tr>
+        </tbody>
+      </table>
+
+      <div *ngIf="editingService" class="add-service-box">
+        <h4>Modifier la prestation</h4>
+        <div class="add-service-row">
+          <div class="form-group">
+            <label>Type de prestation</label>
+            <select [(ngModel)]="editingService.serviceType">
+              <option *ngFor="let st of serviceTypes" [value]="st">{{ serviceLabels[st] }}</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Prix de base (TND)</label>
+            <input type="number" [(ngModel)]="editingService.basePrice" min="0" />
+          </div>
+          <div class="form-group">
+            <label>Prix au km (TND)</label>
+            <input type="number" [(ngModel)]="editingService.pricePerKm" min="0" />
+          </div>
+          <div class="form-group">
+            <label>Durée estimée (min)</label>
+            <input type="number" [(ngModel)]="editingService.estimatedDuration" min="5" />
+          </div>
+          <div class="form-group">
+            <label>Statut</label>
+            <select [(ngModel)]="editingService.active">
+              <option [ngValue]="true">Actif</option>
+              <option [ngValue]="false">Inactif</option>
+            </select>
+          </div>
+          <div class="form-group btn-add-align">
+            <button class="btn-create" (click)="saveServiceEdit()">Enregistrer</button>
+            <button class="btn-secondary" type="button" (click)="cancelServiceEdit()">Annuler</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- ADD NEW SERVICE FORM -->
+      <div class="add-service-box">
+        <h4>+ Ajouter une prestation</h4>
+        <div class="add-service-row">
+          <div class="form-group">
+            <label>Type de prestation</label>
+            <select [(ngModel)]="newService.serviceType">
+              <option *ngFor="let st of serviceTypes" [value]="st">{{ serviceLabels[st] }}</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Prix de base (TND)</label>
+            <input type="number" [(ngModel)]="newService.basePrice" min="0" />
+          </div>
+          <div class="form-group">
+            <label>Prix au km (TND)</label>
+            <input type="number" [(ngModel)]="newService.pricePerKm" min="0" />
+          </div>
+          <div class="form-group">
+            <label>Durée estimée (min)</label>
+            <input type="number" [(ngModel)]="newService.estimatedDuration" min="5" />
+          </div>
+          <div class="form-group btn-add-align">
+            <button class="btn-create" (click)="addService()">Ajouter l'offre</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button class="btn-secondary" (click)="closeServicesModal()">Fermer</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Disponibilités -->
+  <div *ngIf="showAvailabilityModal && selectedProviderForAvailability" class="modal-backdrop" (click)="closeAvailabilityModal()">
+    <div class="modal-window large" (click)="$event.stopPropagation()">
+      <button class="modal-close" (click)="closeAvailabilityModal()">✕</button>
+      <h3>Horaires & Disponibilités - {{ selectedProviderForAvailability.name }}</h3>
+      <p class="section-desc">Configurez les horaires par jour et les plages disponibles 24 heures sur 24.</p>
+
+      <table class="admin-table">
+        <thead>
+          <tr>
+            <th>Jour de la semaine</th>
+            <th>24h / 24</th>
+            <th>Heure d'ouverture</th>
+            <th>Heure de fermeture</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let slot of weeklySlots">
+            <td><strong>{{ dayNames[slot.dayOfWeek] }}</strong></td>
+            <td>
+              <label class="checkbox-inline">
+                <input type="checkbox" [(ngModel)]="slot.available24h" />
+                <span>Disponible 24h/24</span>
+              </label>
+            </td>
+            <td>
+              <input
+                type="time"
+                [(ngModel)]="slot.openTime"
+                [disabled]="!!slot.available24h"
+                class="time-input"
+              />
+            </td>
+            <td>
+              <input
+                type="time"
+                [(ngModel)]="slot.closeTime"
+                [disabled]="!!slot.available24h"
+                class="time-input"
+              />
+            </td>
+          </tr>
+        </tbody>
+      </table>
+
+      <div class="modal-footer">
+        <button class="btn-secondary" (click)="closeAvailabilityModal()">Annuler</button>
+        <button class="btn-create" (click)="saveAvailability()">Enregistrer la grille hebdomadaire</button>
+      </div>
+    </div>
+  </div>
+
+</div>

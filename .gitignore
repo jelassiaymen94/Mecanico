@@ -1,20 +1,13 @@
-# IDE
-.idea/
-*.iml
-.vscode/
-.project
-.classpath
-.settings/
+# Java build output
+**/target/
 
-# Build
-target/
-build/
-node_modules/
+# Angular build output and dependencies
+frontend/node_modules/
+frontend/dist/
+frontend/.angular/
+frontend/out-tsc/
+frontend/coverage/
 
-# OS
-.DS_Store
-Thumbs.db
-
-# Secrets / local config
-.env
-*.log
+# Local runtime logs
+backend/spring-boot.out.log
+backend/spring-boot.err.log

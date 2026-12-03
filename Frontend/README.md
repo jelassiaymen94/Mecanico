@@ -1,109 +1,59 @@
-# Vehicle Passport Portal (Angular)
+# MecanicoProviderUi
 
-Portail Angular du microservice **MS1 Vehicle Passport** de Mecanico.
+This project was generated using [Angular CLI](https://github.com/angular/angular-cli) version 21.2.24.
 
-- Framework : **Angular 21** (standalone components, signals, zoneless)
-- UI : Bootstrap 5 + Bootstrap Icons, design system émeraude/teal
-- Port de développement : **4201**
-- APIs : Users `http://localhost:8083/api` · Passport `http://localhost:8082/api`
+## Development server
 
-## Prérequis
-
-- Node.js 22+ et npm 11+
-- Users service démarré sur **8083**
-- Vehicle Passport service démarré sur **8082**
-
-## Configuration
-
-`src/environments/environment.ts` :
-
-```ts
-export const environment = {
-  apiBaseUrl: 'http://localhost:8082/api',        // service Passport
-  usersApiBaseUrl: 'http://localhost:8083/api',   // service Users (login)
-  appName: 'Mecanico Vehicle Passport',
-  usersPortalUrl: 'http://localhost:4200',        // portail Users
-};
-```
-
-## Lancement
+To start a local development server, run:
 
 ```bash
-npm install
-npm start -- --port 4201
+ng serve
 ```
 
-Ouvrir http://localhost:4201.
+Once the server is running, open your browser and navigate to `http://localhost:4200/`. The application will automatically reload whenever you modify any of the source files.
 
-Build de production :
+## Code scaffolding
+
+Angular CLI includes powerful code scaffolding tools. To generate a new component, run:
 
 ```bash
-npm run build
+ng generate component component-name
 ```
 
-Les artefacts sont générés dans `dist/vehicle-passport-portal/`.
+For a complete list of available schematics (such as `components`, `directives`, or `pipes`), run:
 
-## Authentification
-
-1. La page de connexion appelle `POST /api/auth/login` sur le **Users service**.
-2. La session (access token, refresh token, profil) est conservée dans
-   `localStorage` sous la clé `mecanico.passport.session`.
-3. L'`authInterceptor` ajoute `Authorization: Bearer <token>` à tous les appels du service
-   Passport ; une réponse 401 déclenche la déconnexion.
-4. Les gardes `authGuard`, `guestGuard` et `adminGuard` protègent les routes.
-
-Aucun compte n'est créé depuis ce portail : l'inscription et l'administration des utilisateurs
-se font dans le portail Users (http://localhost:4200).
-
-## Pages
-
-| Route | Description |
-|---|---|
-| `/login` | Connexion + comptes de démonstration |
-| `/dashboard` | KPIs parc, santé moyenne, véhicules, alertes, dépenses, scan admin |
-| `/vehicles` | Liste paginée, recherche, filtre statut, suppression |
-| `/vehicles/new` | Création avec cascade marque → modèle et aperçu |
-| `/vehicles/:id` | Passeport : vue d'ensemble, entretien, documents, rappels, score de santé |
-| `/vehicles/:id/edit` | Édition du véhicule |
-| `/notifications` | Journal in-app filtrable (tous / documents / rappels) |
-
-## Structure
-
-```
-src/app/
-├── core/                     # services API, auth, modèles, gardes, toast
-│   ├── auth.service.ts       # session + login/refresh/logout via Users API
-│   ├── auth.interceptor.ts   # Bearer token
-│   ├── passport-api.service.ts
-│   ├── models.ts             # DTOs, enums, labels, helpers
-│   └── owner-directory.service.ts
-├── layout/shell.*            # sidebar, topbar, navigation
-├── pages/
-│   ├── login/
-│   ├── dashboard/
-│   ├── notifications/
-│   └── vehicles/{vehicle-list,vehicle-form,vehicle-detail}/
-├── shared/toast-container.component.ts
-├── app.routes.ts
-└── styles.scss               # design system émeraude
+```bash
+ng generate --help
 ```
 
-## Comptes de démonstration
+## Building
 
-Mot de passe : **`Password123!`**
+To build the project run:
 
-| Email | Rôle | Vue |
-|---|---|---|
-| `admin@mecanico.tn` | Administrateur | Tous les véhicules + scan |
-| `fleet@mecanico.tn` | Gestionnaire de flotte | Tous les véhicules |
-| `driver@mecanico.tn` | Conducteur | Corolla + Golf |
-| `driver2@mecanico.tn` | Conducteur | Clio + 208 + Tucson |
+```bash
+ng build
+```
 
-## Notes d'implémentation
+This will compile your project and store the build artifacts in the `dist/` directory. By default, the production build optimizes your application for performance and speed.
 
-- Composants standalone et lazy-loading par route.
-- `ChangeDetectionStrategy.OnPush` et signals pour l'état local.
-- Formulaires réactifs typés avec validation côté client.
-- Cascade marque → modèle alimentée par `GET /api/catalog/brands/{id}/models`.
-- Modales et notifications personnalisées (sans dépendance à Bootstrap JS).
-- Budgets Angular ajustés dans `angular.json` pour la page passeport (styles composant).
+## Running unit tests
+
+To execute unit tests with the [Vitest](https://vitest.dev/) test runner, use the following command:
+
+```bash
+ng test
+```
+
+## Running end-to-end tests
+
+For end-to-end (e2e) testing, run:
+
+```bash
+ng e2e
+```
+
+Angular CLI does not come with an end-to-end testing framework by default. You can choose one that suits your needs.
+
+## Additional Resources
+
+For more information on using the Angular CLI, including detailed command references, visit the [Angular CLI Overview and Command Reference](https://angular.dev/tools/cli) page.

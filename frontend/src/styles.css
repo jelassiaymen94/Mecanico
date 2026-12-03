@@ -1,0 +1,178 @@
+/* =========================================
+   MECANICO — Design System (global)
+   Brand colours: red #e21b23, slate #263442,
+   amber #f39a20, cream #fff4df
+   ========================================= */
+
+:root {
+  /* Brand palette */
+  --color-primary: #d92d36;
+  --color-primary-dark: #b4232b;
+  --color-primary-light: #fdf0f1;
+  --color-secondary: #17263a;
+  --color-secondary-dark: #0e1a29;
+  --color-accent: #e99a22;
+  --color-accent-light: #fff7e8;
+  --color-accent-soft: rgba(243, 154, 32, 0.12);
+
+  /* Semantic */
+  --color-success: #15803d;
+  --color-success-bg: #f0fdf4;
+  --color-warning: #b45309;
+  --color-danger: #9b2525;
+  --color-info: #0ea5e9;
+
+  /* UI surface */
+  --color-bg: #f6f8fb;
+  --color-surface: #ffffff;
+  --color-surface-hover: #f1f5f9;
+  --color-border: #e2e8f0;
+  --color-border-hover: #cbd5e1;
+  --color-focus-ring: rgba(226, 27, 35, 0.35);
+
+  /* Typography */
+  --color-text: #17263a;
+  --color-text-strong: #0e1a29;
+  --color-text-muted: #3f536b;
+  --color-text-light: #60758c;
+  --color-text-on-primary: #ffffff;
+
+  /* Spacing scale */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.25rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+  --space-10: 2.5rem;
+  --space-12: 3rem;
+
+  /* Border radius */
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+  --radius-full: 9999px;
+
+  /* Shadows */
+  --shadow-xs: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+  --shadow-sm: 0 4px 6px -1px rgb(0 0 0 / 0.06), 0 2px 4px -2px rgb(0 0 0 / 0.04);
+  --shadow-md: 0 8px 18px -10px rgb(15 23 42 / 0.22), 0 2px 6px -3px rgb(15 23 42 / 0.08);
+  --shadow-lg: 0 18px 36px -22px rgb(15 23 42 / 0.32), 0 8px 16px -10px rgb(15 23 42 / 0.12);
+  --shadow-xl: 0 25px 50px -12px rgb(0 0 0 / 0.15);
+
+  /* Transitions */
+  --transition-fast: 150ms cubic-bezier(0.4, 0, 0.2, 1);
+  --transition-base: 220ms cubic-bezier(0.4, 0, 0.2, 1);
+  --transition-smooth: 350ms cubic-bezier(0.4, 0, 0.2, 1);
+
+  /* Layout */
+  /* Use the available space on wide screens while keeping comfortable page gutters. */
+  --max-width: 1720px;
+  --header-height: 88px;
+}
+
+/* Reset */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html {
+  scroll-behavior: smooth;
+  font-size: 16px;
+  scrollbar-gutter: stable;
+}
+
+/* Native route transitions keep navigation fluid without moving the fixed app shell. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 180ms;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+::view-transition-old(root) { animation-name: page-fade-out; }
+::view-transition-new(root) { animation-name: page-fade-in; }
+
+@keyframes page-fade-out {
+  to { opacity: 0; transform: translateY(-4px); }
+}
+
+@keyframes page-fade-in {
+  from { opacity: 0; transform: translateY(6px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: 1ms !important;
+  }
+}
+
+body {
+  font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  background-color: var(--color-bg);
+  color: var(--color-text);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  line-height: 1.55;
+  font-size: 16px;
+  font-weight: 500;
+}
+
+small,
+.cell-sub,
+.section-desc,
+.provider-description {
+  color: var(--color-text-muted);
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+button {
+  font-family: inherit;
+  cursor: pointer;
+  border: none;
+  background: none;
+}
+
+img {
+  max-width: 100%;
+  display: block;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Focus visible */
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+a:focus-visible {
+  outline: 3px solid var(--color-focus-ring);
+  outline-offset: 2px;
+}
+
+/* Utility */
+.text-muted { color: var(--color-text-muted); }
+.font-bold { font-weight: 700; }
+.font-extrabold { font-weight: 800; }

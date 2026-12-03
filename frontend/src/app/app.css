@@ -1,0 +1,301 @@
+/* =========================================
+   MECANICO — App Layout Shell
+   ========================================= */
+
+.app-layout {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+/* NAVBAR */
+.navbar {
+  background: rgba(255, 255, 255, 0.94);
+  border-bottom: 1px solid var(--color-border);
+  box-shadow: 0 4px 18px -16px rgba(14, 26, 41, 0.45);
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+.nav-container {
+  max-width: var(--max-width);
+  margin: 0 auto;
+  min-height: var(--header-height);
+  width: 100%;
+  padding: 0 var(--space-6);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 1rem;
+}
+
+.nav-brand {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  text-decoration: none;
+}
+
+.brand-mark {
+  width: 68px;
+  height: 68px;
+  padding: 6px;
+  display: grid;
+  place-items: center;
+  border: 1px solid #e8edf3;
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 5px 14px -10px rgba(15, 23, 42, 0.38);
+}
+
+.brand-logo {
+  width: 58px;
+  height: 58px;
+  display: block;
+  object-fit: contain;
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.08));
+}
+
+.brand-text {
+  display: flex;
+  flex-direction: column;
+}
+
+.brand-name {
+  font-size: 1.6rem;
+  font-weight: 850;
+  color: var(--color-text-strong);
+  letter-spacing: -0.01em;
+  line-height: 1.1;
+}
+
+.brand-ms {
+  font-size: 0.88rem;
+  font-weight: 500;
+  color: var(--color-text-muted);
+}
+
+.nav-links {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.nav-link {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.625rem 1rem;
+  border-radius: var(--radius-md);
+  text-decoration: none;
+  font-weight: 700;
+  font-size: 1rem;
+  color: var(--color-text-muted);
+  transition: all var(--transition-base);
+  min-height: 44px;
+}
+
+.nav-link:hover {
+  background: var(--color-surface-hover);
+  color: var(--color-secondary);
+}
+
+.nav-link.active {
+  background: #f1f4f8;
+  color: var(--color-secondary-dark);
+  box-shadow: inset 0 -2px 0 var(--color-primary);
+}
+
+.backend-status {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.4rem 0.875rem;
+  border-radius: var(--radius-md);
+  font-size: 0.82rem;
+  font-weight: 700;
+  border: 1px solid transparent;
+}
+
+.backend-status.online {
+  background: var(--color-success-bg);
+  color: var(--color-success);
+  border-color: rgba(21, 128, 61, 0.18);
+}
+
+.backend-status.fallback {
+  background: var(--color-primary-light);
+  color: var(--color-danger);
+  border-color: rgba(226, 27, 35, 0.15);
+}
+
+.status-indicator-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: var(--radius-full);
+  background: currentColor;
+}
+
+/* MAIN CONTENT */
+.main-content {
+  flex: 1;
+  min-height: 0;
+  padding-top: 1rem;
+}
+
+/* FOOTER */
+.app-footer {
+  background: var(--color-secondary-dark);
+  color: #e2e8f0;
+  padding: 2.5rem var(--space-6) 2rem;
+  margin-top: auto;
+}
+
+.footer-container {
+  max-width: var(--max-width);
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+  font-size: 0.875rem;
+}
+
+.footer-container > p {
+  display: none;
+}
+
+.footer-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 1.5rem;
+}
+
+.footer-brand {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.footer-brand strong {
+  color: #fff;
+  font-size: 1.1rem;
+  font-weight: 800;
+}
+
+.footer-brand p {
+  color: #b5c2d2;
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+
+.footer-links {
+  display: flex;
+  gap: 2rem;
+}
+
+.footer-links a {
+  color: #d3dce7;
+  text-decoration: none;
+  font-size: 0.875rem;
+  transition: color var(--transition-base);
+}
+
+.footer-links a:hover {
+  color: #ffb84d;
+}
+
+.footer-bottom {
+  border-top: 1px solid #334155;
+  padding-top: 1rem;
+  margin-top: 1rem;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 1rem;
+  color: #64748b;
+  font-size: 0.8rem;
+}
+
+@media (min-width: 901px) {
+  /* Keep the footer after the page content.  A fixed viewport here caused
+     long catalog and dashboard content to be hidden behind the footer. */
+  .app-footer {
+    padding: 3rem var(--space-6) 2rem;
+  }
+
+  .main-content {
+    padding-top: 0;
+  }
+}
+
+@media (max-width: 760px) {
+  .nav-container {
+    min-height: 72px;
+    padding: 0 var(--space-4);
+  }
+
+  .brand-mark {
+    width: 52px;
+    height: 52px;
+    padding: 4px;
+    border-radius: 11px;
+  }
+
+  .brand-logo {
+    width: 44px;
+    height: 44px;
+  }
+
+  .brand-ms {
+    font-size: 0.72rem;
+  }
+
+  .nav-links {
+    order: 3;
+    width: 100%;
+    justify-content: center;
+  }
+
+  .nav-link {
+    flex: 1;
+    justify-content: center;
+    padding: 0.6rem 6px;
+    text-align: center;
+    font-size: 0.85rem;
+  }
+
+  .backend-status {
+    font-size: 0;
+    width: 30px;
+    height: 30px;
+    justify-content: center;
+    padding: 0;
+  }
+
+  .footer-top {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 1rem;
+  }
+
+  .footer-links {
+    gap: 1.5rem;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+
+  .footer-bottom {
+    flex-direction: column;
+    text-align: center;
+    gap: 0.75rem;
+  }
+}
