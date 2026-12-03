@@ -26,7 +26,7 @@ spring:
             - id: mecanico-review-service
               uri: lb://mecanico-review-service
               predicates:
-                - Path=/api/reviews/**
+                - Path=/api/reviews,/api/reviews/**
 
           globalcors:
             add-to-simple-url-handler-mapping: true
