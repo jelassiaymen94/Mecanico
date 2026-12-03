@@ -36,6 +36,7 @@ démontré avant la livraison de MS2/MS4.
 ## 2. Modèle de données MongoDB
 
 Diagramme de classes : `Documentation/Diagrams/ms5-class-diagram.mmd`.
+Miroir relationnel (livrable SQL) : `Database/03_mecanico_review_db.sql`.
 
 | Collection | Rôle |
 |---|---|

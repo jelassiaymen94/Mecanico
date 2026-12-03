@@ -117,6 +117,10 @@ MS5 Review & Rating utilise MongoDB :
 |---|---|---|
 | `mecanico_review_db` | Review :8085 | Automatique au premier démarrage (Spring Data, index compris) |
 
+Le script [`Database/03_mecanico_review_db.sql`](Database/03_mecanico_review_db.sql) fournit le
+miroir relationnel du modèle Mongo (tables, index, vue de notation) et le jeu de démonstration,
+pour la livraison et les outils SQL.
+
 ### Import avec WAMP
 
 1. Démarrer WAMP et vérifier que MySQL écoute sur `3306`.
