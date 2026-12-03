@@ -219,6 +219,25 @@ Dans le portail, les pages **Marketplace** (`/marketplace`) et **Roadside assist
 `environment.marketplaceApiBaseUrl`. Le service n'est pas encore enregistré dans Eureka ni
 routé par l'API Gateway.
 
+#### Alertes de prix (notifications marketplace)
+
+Un utilisateur peut **suivre** une annonce (avec un prix cible optionnel) et être prévenu quand
+son prix change. Tout passe par `/api/v1/users/{userId}/…` :
+
+| Endpoint | Rôle |
+|---|---|
+| `GET/PUT notification-settings` | Préférences : activé, alertes de baisse / hausse, variation minimale (%), canaux `IN_APP` / `EMAIL`, adresse email |
+| `POST notification-settings/test` | Envoie un message de test sur chaque canal actif et renvoie le résultat (`SENT`, `SKIPPED`, `FAILED`) |
+| `GET/POST price-watches`, `DELETE price-watches/{id}` | Annonces suivies |
+| `GET notifications[?channel=EMAIL&unreadOnly=true]`, `GET notifications/unread-count` | Boîte de réception in-app / journal des emails |
+| `PATCH notifications/{id}/read`, `POST notifications/read-all` | Marquer comme lu |
+
+Règles : quand une annonce change de prix (`PUT /api/v1/listings/{id}`), chaque utilisateur qui la
+suit (hors vendeur) reçoit `TARGET_PRICE_REACHED` si le prix passe sous son prix cible, sinon
+`PRICE_DROP` / `PRICE_INCREASE` si la variation atteint son seuil (5 % par défaut) et que ce sens
+est activé. Par défaut : baisses uniquement, in-app uniquement. L'email est simulé (écrit dans
+les logs) tant qu'aucun serveur SMTP n'est configuré (`EmailAlertSender`).
+
 ### Variables d'environnement utiles
 
 | Variable | Défaut | Service |

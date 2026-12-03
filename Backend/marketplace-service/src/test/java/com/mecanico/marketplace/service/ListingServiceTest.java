@@ -20,6 +20,7 @@ import java.util.Optional;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -27,6 +28,9 @@ class ListingServiceTest {
 
     @Mock
     private ListingRepository listingRepository;
+
+    @Mock
+    private PriceAlertService priceAlertService;
 
     @InjectMocks
     private ListingService listingService;
@@ -101,5 +105,6 @@ class ListingServiceTest {
         assertThat(response.title()).isEqualTo("Updated engine");
         assertThat(response.quantity()).isEqualTo(3);
         assertThat(response.city()).isEqualTo("Sfax");
+        verify(priceAlertService).onPriceChanged(listing, new BigDecimal("1200.00"), new BigDecimal("1100.00"));
     }
 }

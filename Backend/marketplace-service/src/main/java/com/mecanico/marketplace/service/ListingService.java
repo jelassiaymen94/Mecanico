@@ -14,6 +14,7 @@ import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.util.Locale;
 
 @Service
@@ -21,9 +22,11 @@ import java.util.Locale;
 public class ListingService {
 
     private final ListingRepository listingRepository;
+    private final PriceAlertService priceAlertService;
 
-    public ListingService(ListingRepository listingRepository) {
+    public ListingService(ListingRepository listingRepository, PriceAlertService priceAlertService) {
         this.listingRepository = listingRepository;
+        this.priceAlertService = priceAlertService;
     }
 
     public ListingResponse create(ListingRequest request) {
@@ -90,12 +93,16 @@ public class ListingService {
 
     public ListingResponse update(Long id, ListingRequest request) {
         Listing listing = findById(id);
+        BigDecimal oldPrice = listing.getPrice();
         apply(listing, request);
-        return ListingResponse.from(listingRepository.save(listing));
+        Listing saved = listingRepository.save(listing);
+        priceAlertService.onPriceChanged(saved, oldPrice, saved.getPrice());
+        return ListingResponse.from(saved);
     }
 
     public void delete(Long id) {
         Listing listing = findById(id);
+        priceAlertService.onListingDeleted(listing.getId());
         listingRepository.delete(listing);
     }
 
