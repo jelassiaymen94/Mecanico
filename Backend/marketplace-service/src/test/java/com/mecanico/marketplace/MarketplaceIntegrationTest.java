@@ -2,8 +2,6 @@ package com.mecanico.marketplace;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import io.jsonwebtoken.Jwts;
-import io.jsonwebtoken.security.Keys;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -13,8 +11,6 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.transaction.annotation.Transactional;
-
-import java.nio.charset.StandardCharsets;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -154,61 +150,6 @@ class MarketplaceIntegrationTest {
 
         mockMvc.perform(get("/api/v1/orders/{id}", orderId))
                 .andExpect(status().isNotFound());
-    }
-
-    @Test
-    void transactionHistoryShouldRequireAuthenticationAndOnlyReturnCurrentBuyerOrders() throws Exception {
-        String listingJson = """
-                {
-                  "sellerId": "seller-1",
-                  "title": "Gearbox",
-                  "description": "Reconditioned gearbox",
-                  "category": "ENGINE",
-                  "condition": "USED",
-                  "price": 500.00,
-                  "quantity": 3,
-                  "city": "Tunis"
-                }
-                """;
-        long listingId = readId(mockMvc.perform(post("/api/v1/listings")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(listingJson))
-                .andExpect(status().isCreated())
-                .andReturn());
-
-        for (String buyerId : new String[]{"buyer-1", "buyer-2"}) {
-            String orderJson = """
-                    {
-                      "listingId": %d,
-                      "buyerId": "%s",
-                      "buyerType": "INDIVIDUAL",
-                      "quantity": 1
-                    }
-                    """.formatted(listingId, buyerId);
-            mockMvc.perform(post("/api/v1/orders")
-                            .contentType(MediaType.APPLICATION_JSON)
-                            .content(orderJson))
-                    .andExpect(status().isCreated());
-        }
-
-        mockMvc.perform(get("/api/v1/orders/history"))
-                .andExpect(status().isUnauthorized());
-
-        String token = Jwts.builder()
-                .subject("buyer-1")
-                .claim("role", "DRIVER")
-                .signWith(Keys.hmacShaKeyFor(
-                        "mecanico-dev-secret-key-change-me-please-0123456789-abcdef"
-                                .getBytes(StandardCharsets.UTF_8)))
-                .compact();
-
-        mockMvc.perform(get("/api/v1/orders/history")
-                        .header("Authorization", "Bearer " + token))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.transactions.content.length()").value(1))
-                .andExpect(jsonPath("$.transactions.content[0].buyerId").value("buyer-1"))
-                .andExpect(jsonPath("$.totalTransactions").value(1))
-                .andExpect(jsonPath("$.totalSpent").value(500.0));
     }
 
     @Test

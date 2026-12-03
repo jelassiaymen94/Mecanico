@@ -59,34 +59,6 @@ describe('OrderService', () => {
     });
   });
 
-  it('gets authenticated transaction history with filters', () => {
-    service
-      .getTransactionHistory({
-        status: 'COMPLETED',
-        from: '2026-01-01T00:00:00Z',
-        to: '2026-01-31T23:59:59Z',
-        page: 1,
-        size: 10,
-      })
-      .subscribe();
-
-    const request = http.expectOne(
-      (candidate) =>
-        candidate.url === `${baseUrl}/history` &&
-        candidate.params.get('status') === 'COMPLETED' &&
-        candidate.params.get('from') === '2026-01-01T00:00:00Z' &&
-        candidate.params.get('to') === '2026-01-31T23:59:59Z' &&
-        candidate.params.get('page') === '1' &&
-        candidate.params.get('size') === '10',
-    );
-    expect(request.request.method).toBe('GET');
-    request.flush({
-      transactions: { content: [], page: 1, size: 10, totalElements: 0, totalPages: 0, first: false, last: true },
-      totalTransactions: 0,
-      totalSpent: 0,
-    });
-  });
-
   it('gets an order by id', () => {
     service.getOrder(7).subscribe((response) => expect(response).toEqual(order));
 

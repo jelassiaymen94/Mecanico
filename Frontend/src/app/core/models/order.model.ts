@@ -1,5 +1,3 @@
-import { PageResponse } from './listing.model';
-
 export type BuyerType = 'INDIVIDUAL' | 'PROFESSIONAL';
 
 export type OrderStatus = 'PENDING' | 'CONFIRMED' | 'CANCELLED' | 'COMPLETED';
@@ -36,20 +34,6 @@ export interface OrderQuery {
   status?: OrderStatus;
   page?: number;
   size?: number;
-}
-
-export interface TransactionHistoryQuery {
-  status?: OrderStatus;
-  from?: string;
-  to?: string;
-  page?: number;
-  size?: number;
-}
-
-export interface TransactionHistory {
-  transactions: PageResponse<Order>;
-  totalTransactions: number;
-  totalSpent: number;
 }
 
 export const BUYER_TYPE_OPTIONS: ReadonlyArray<{ value: BuyerType; label: string }> = [

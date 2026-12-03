@@ -4,7 +4,6 @@ import com.mecanico.marketplace.dto.OrderCreateRequest;
 import com.mecanico.marketplace.dto.OrderResponse;
 import com.mecanico.marketplace.dto.OrderUpdateRequest;
 import com.mecanico.marketplace.dto.PageResponse;
-import com.mecanico.marketplace.dto.TransactionHistoryResponse;
 import com.mecanico.marketplace.entity.Listing;
 import com.mecanico.marketplace.entity.Order;
 import com.mecanico.marketplace.entity.OrderStatus;
@@ -20,7 +19,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
-import java.time.Instant;
 
 @Service
 @Transactional
@@ -75,39 +73,6 @@ public class OrderService {
 
         Page<Order> page = orderRepository.findAll(specification, pageable);
         return PageResponse.from(page.map(OrderResponse::from));
-    }
-
-    @Transactional(readOnly = true)
-    public TransactionHistoryResponse history(
-            String buyerId,
-            OrderStatus status,
-            Instant from,
-            Instant to,
-            Pageable pageable
-    ) {
-        Specification<Order> specification = (root, query, criteriaBuilder) ->
-                criteriaBuilder.equal(root.get("buyerId"), buyerId);
-
-        if (status != null) {
-            specification = specification.and((root, query, criteriaBuilder) ->
-                    criteriaBuilder.equal(root.get("status"), status));
-        }
-        if (from != null) {
-            specification = specification.and((root, query, criteriaBuilder) ->
-                    criteriaBuilder.greaterThanOrEqualTo(root.get("createdAt"), from));
-        }
-        if (to != null) {
-            specification = specification.and((root, query, criteriaBuilder) ->
-                    criteriaBuilder.lessThanOrEqualTo(root.get("createdAt"), to));
-        }
-
-        Page<Order> page = orderRepository.findAll(specification, pageable);
-        PageResponse<OrderResponse> transactions = PageResponse.from(page.map(OrderResponse::from));
-        return new TransactionHistoryResponse(
-                transactions,
-                page.getTotalElements(),
-                orderRepository.sumTotalPriceForHistory(buyerId, status, from, to)
-        );
     }
 
     public OrderResponse update(Long id, OrderUpdateRequest request) {

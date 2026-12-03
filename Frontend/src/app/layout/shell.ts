@@ -34,7 +34,6 @@ export class ShellComponent {
     { label: 'Vehicles', icon: 'bi-car-front-fill', path: '/vehicles' },
     { label: 'Notifications', icon: 'bi-bell-fill', path: '/notifications' },
     { label: 'Marketplace', icon: 'bi-shop', path: '/marketplace' },
-    { label: 'Transactions', icon: 'bi-receipt', path: '/marketplace/history' },
     { label: 'Roadside assistance', icon: 'bi-truck', path: '/dispatch' },
   ];
 
@@ -77,9 +76,6 @@ export class ShellComponent {
     }
     if (url.startsWith('/notifications')) {
       return 'Notifications';
-    }
-    if (/^\/marketplace\/history/.test(url)) {
-      return 'Transaction history';
     }
     if (/^\/marketplace\/new/.test(url)) {
       return 'New listing';
