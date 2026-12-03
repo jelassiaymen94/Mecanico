@@ -187,3 +187,7 @@ et 3 réponses. Il ne s'exécute que si les collections sont vides et si `SEED_D
 cd Backend/review-service
 ./mvnw clean verify
 ```
+
+Le scénario de validation visuelle (cinq pages, cycle de vie complet, modération et
+vérifications Swagger) est décrit dans
+[`Documentation/testing-ms5.md`](testing-ms5.md).

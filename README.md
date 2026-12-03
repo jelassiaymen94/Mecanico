@@ -85,6 +85,7 @@ Mecanico/
 ├── Documentation/
 │   ├── architecture.md               # MS1 : contrat API, modèle, règles, sécurité
 │   ├── architecture-ms5.md           # MS5 : avis, notation, modération
+│   ├── testing-ms5.md                # MS5 : guide de test visuel et API
 │   ├── Diagrams/ms1-class-diagram.mmd
 │   ├── Diagrams/ms5-class-diagram.mmd
 │   └── Presentation/
@@ -295,6 +296,8 @@ Grades : `EXCELLENT ≥ 85`, `GOOD ≥ 70`, `FAIR ≥ 50`, `POOR < 50`.
   diagramme de classes Mermaid.
 - [`Documentation/architecture-ms5.md`](Documentation/architecture-ms5.md) — MS5 Review & Rating :
   cycle de vie des avis, API, événements RabbitMQ, modération et pages Angular.
+- [`Documentation/testing-ms5.md`](Documentation/testing-ms5.md) — guide de test visuel et API
+  de MS5 : démarrage, jeu de données, scénarios par rôle et vérifications Swagger.
 - [`Documentation/Diagrams/ms5-class-diagram.mmd`](Documentation/Diagrams/ms5-class-diagram.mmd) —
   diagramme de classes MS5.
 - `Backend/vehicle-passport-service/README.md` — guide du backend.
