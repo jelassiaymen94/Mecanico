@@ -1,0 +1,471 @@
+// MS5 - Review & Rating pages.
+// Prefix `rv-` keeps the design local without clashing with Bootstrap/global classes.
+
+.rv-page {
+  padding: 2rem 0 4rem;
+}
+
+.rv-hero {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 2rem;
+  padding: 2rem 2.1rem;
+  margin-bottom: 1.4rem;
+  border: 1px solid #dbeafe;
+  border-radius: 24px;
+  background:
+    radial-gradient(circle at 88% 12%, rgb(13 148 136 / 14%), transparent 24rem),
+    linear-gradient(135deg, #f0fdfa 0%, #eff6ff 56%, #fff7ed 100%);
+  overflow: hidden;
+}
+
+.rv-hero-copy {
+  max-width: 680px;
+}
+
+.rv-eyebrow {
+  display: inline-block;
+  margin-bottom: 0.5rem;
+  color: var(--mc-brand-dark);
+  font-size: 0.74rem;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.rv-hero h1 {
+  margin: 0 0 0.5rem;
+  color: var(--mc-ink);
+  font-size: clamp(1.9rem, 3.6vw, 3rem);
+  line-height: 1.05;
+  letter-spacing: -0.045em;
+}
+
+.rv-hero p {
+  max-width: 590px;
+  margin: 0;
+  color: #475569;
+  line-height: 1.6;
+}
+
+.rv-hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+
+.rv-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin: 1.4rem 0 0.9rem;
+}
+
+.rv-section-head h2 {
+  margin: 0;
+  color: var(--mc-ink);
+  font-size: 1.1rem;
+  font-weight: 700;
+}
+
+.rv-section-head span {
+  color: var(--mc-muted);
+  font-size: 0.85rem;
+}
+
+.rv-card {
+  padding: 1.35rem;
+  border: 1px solid var(--mc-line);
+  border-radius: 18px;
+  background: #fff;
+  box-shadow: var(--mc-shadow);
+}
+
+.rv-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: 1rem;
+}
+
+.rv-review {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  height: 100%;
+  padding: 1.25rem;
+  border: 1px solid var(--mc-line);
+  border-radius: 18px;
+  background: #fff;
+  box-shadow: var(--mc-shadow);
+}
+
+.rv-review-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.rv-review-head h3 {
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--mc-ink);
+}
+
+.rv-meta {
+  margin: 0.2rem 0 0;
+  color: var(--mc-muted);
+  font-size: 0.78rem;
+}
+
+.rv-stars {
+  display: inline-flex;
+  gap: 0.12rem;
+  color: #f59e0b;
+  font-size: 0.95rem;
+  line-height: 1;
+}
+
+.rv-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.3rem 0.65rem;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.rv-badge--pending {
+  background: #fffbeb;
+  color: #b45309;
+}
+
+.rv-badge--published {
+  background: #ecfdf5;
+  color: #047857;
+}
+
+.rv-badge--flagged {
+  background: #fff7ed;
+  color: #c2410c;
+}
+
+.rv-badge--removed {
+  background: #f1f5f9;
+  color: #475569;
+}
+
+.rv-badge--rejected {
+  background: #fef2f2;
+  color: #b91c1c;
+}
+
+.rv-comment {
+  margin: 0;
+  color: #334155;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.rv-comment--empty {
+  color: var(--mc-muted);
+  font-style: italic;
+}
+
+.rv-review-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-top: auto;
+  padding-top: 0.5rem;
+  border-top: 1px dashed var(--mc-line);
+}
+
+.rv-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.rv-actions .btn {
+  --bs-btn-padding-y: 0.3rem;
+  --bs-btn-padding-x: 0.65rem;
+  --bs-btn-font-size: 0.78rem;
+  border-radius: 0.55rem;
+}
+
+.rv-reply {
+  padding: 0.75rem 0.9rem;
+  border-left: 3px solid var(--mc-brand);
+  border-radius: 0 12px 12px 0;
+  background: var(--mc-brand-soft);
+}
+
+.rv-reply-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.25rem;
+  color: var(--mc-brand-deep);
+  font-size: 0.76rem;
+  font-weight: 700;
+}
+
+.rv-reply p {
+  margin: 0;
+  color: #115e59;
+  font-size: 0.88rem;
+  line-height: 1.5;
+}
+
+.rv-reply-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.rv-rating {
+  display: flex;
+  align-items: center;
+  gap: 1.2rem;
+  padding: 1.2rem 1.35rem;
+  border: 1px solid var(--mc-line);
+  border-radius: 18px;
+  background: linear-gradient(135deg, #ffffff, #f0fdfa);
+  box-shadow: var(--mc-shadow);
+}
+
+.rv-rating-value {
+  font-size: 2.6rem;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.05em;
+  color: var(--mc-ink);
+}
+
+.rv-rating-label {
+  margin: 0.3rem 0 0;
+  color: var(--mc-muted);
+  font-size: 0.82rem;
+}
+
+.rv-stat-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 0.85rem;
+  margin-bottom: 1.1rem;
+}
+
+.rv-stat {
+  padding: 1rem 1.1rem;
+  border: 1px solid var(--mc-line);
+  border-radius: 14px;
+  background: #fff;
+}
+
+.rv-stat small {
+  display: block;
+  color: var(--mc-muted);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.rv-stat strong {
+  display: block;
+  margin-top: 0.35rem;
+  color: var(--mc-ink);
+  font-size: 1.5rem;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+}
+
+.rv-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  margin-bottom: 1rem;
+}
+
+.rv-filters button {
+  padding: 0.42rem 0.85rem;
+  border: 1px solid var(--mc-line);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--mc-muted);
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.rv-filters button:hover {
+  border-color: #99f6e4;
+  color: var(--mc-brand-dark);
+}
+
+.rv-filters button.active {
+  border-color: var(--mc-brand);
+  background: var(--mc-brand);
+  color: #fff;
+}
+
+.rv-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.85rem;
+  margin-top: 1.4rem;
+  color: var(--mc-muted);
+  font-size: 0.85rem;
+}
+
+.rv-empty {
+  padding: 3rem 1.5rem;
+  border: 1px dashed #cbd5e1;
+  border-radius: 20px;
+  background: #fff;
+  text-align: center;
+}
+
+.rv-empty .bi {
+  display: block;
+  margin-bottom: 0.65rem;
+  color: var(--mc-brand);
+  font-size: 2.2rem;
+}
+
+.rv-empty h2 {
+  margin: 0 0 0.4rem;
+  font-size: 1.15rem;
+  color: var(--mc-ink);
+}
+
+.rv-empty p {
+  max-width: 460px;
+  margin: 0 auto 1rem;
+  color: var(--mc-muted);
+}
+
+.rv-form {
+  display: grid;
+  gap: 1rem;
+}
+
+.rv-field label {
+  display: block;
+  margin-bottom: 0.35rem;
+  color: var(--mc-ink);
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.rv-field .form-text {
+  color: var(--mc-muted);
+  font-size: 0.76rem;
+}
+
+.rv-star-input {
+  display: flex;
+  gap: 0.3rem;
+}
+
+.rv-star-input button {
+  padding: 0.15rem;
+  border: 0;
+  background: transparent;
+  color: #cbd5e1;
+  font-size: 1.7rem;
+  line-height: 1;
+  cursor: pointer;
+  transition:
+    transform 0.12s ease,
+    color 0.12s ease;
+}
+
+.rv-star-input button:hover,
+.rv-star-input button.on {
+  color: #f59e0b;
+  transform: translateY(-1px);
+}
+
+.rv-eligible {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 0.6rem;
+}
+
+.rv-eligible label {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.55rem;
+  padding: 0.8rem 0.9rem;
+  border: 1px solid var(--mc-line);
+  border-radius: 12px;
+  background: #fff;
+  cursor: pointer;
+  font-size: 0.85rem;
+}
+
+.rv-eligible label:hover {
+  border-color: #99f6e4;
+}
+
+.rv-eligible label.selected {
+  border-color: var(--mc-brand);
+  background: var(--mc-brand-soft);
+}
+
+.rv-eligible input {
+  margin-top: 0.15rem;
+  accent-color: var(--mc-brand);
+}
+
+.rv-eligible strong {
+  display: block;
+  color: var(--mc-ink);
+}
+
+.rv-eligible small {
+  color: var(--mc-muted);
+}
+
+.rv-inline-form {
+  display: grid;
+  gap: 0.6rem;
+  margin-top: 0.4rem;
+}
+
+.rv-alert {
+  padding: 0.8rem 1rem;
+  margin-bottom: 1rem;
+  border: 1px solid #fecaca;
+  border-radius: 12px;
+  background: #fef2f2;
+  color: #b91c1c;
+  font-size: 0.86rem;
+}
+
+@media (max-width: 720px) {
+  .rv-hero {
+    flex-direction: column;
+    align-items: flex-start;
+    padding: 1.5rem;
+  }
+
+  .rv-rating {
+    align-items: flex-start;
+  }
+
+  .rv-grid {
+    grid-template-columns: 1fr;
+  }
+}

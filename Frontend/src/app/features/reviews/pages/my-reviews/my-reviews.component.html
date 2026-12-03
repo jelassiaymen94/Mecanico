@@ -1,0 +1,170 @@
+<section class="rv-page">
+  <div class="container">
+    <header class="rv-hero">
+      <div class="rv-hero-copy">
+        <span class="rv-eyebrow">Review &amp; Rating</span>
+        <h1>Mes avis</h1>
+        <p>
+          Retrouvez les avis que vous avez laissés après une prestation terminée. Vous pouvez
+          modifier ou retirer un avis tant qu'il n'a pas été modéré.
+        </p>
+      </div>
+      <div class="rv-hero-actions">
+        <a class="btn btn-brand" routerLink="/reviews/new">
+          <i class="bi bi-star me-1"></i> Laisser un avis
+        </a>
+      </div>
+    </header>
+
+    @if (error()) {
+      <div class="rv-alert" role="alert">{{ error() }}</div>
+    }
+
+    @if (loading()) {
+      <div class="d-flex justify-content-center py-5">
+        <div class="spinner-border text-success" role="status">
+          <span class="visually-hidden">Chargement…</span>
+        </div>
+      </div>
+    } @else if (reviews().length === 0) {
+      <div class="rv-empty">
+        <i class="bi bi-chat-square-heart"></i>
+        <h2>Aucun avis pour le moment</h2>
+        <p>
+          Un avis peut être laissé dès qu'une demande terminée vous est rattachée. Vérifiez les
+          demandes éligibles pour commencer.
+        </p>
+        <a class="btn btn-brand" routerLink="/reviews/new">Voir mes demandes éligibles</a>
+      </div>
+    } @else {
+      <div class="rv-section-head">
+        <h2>{{ totalElements() }} avis</h2>
+        @if (totalPages() > 1) {
+          <span>Page {{ page() + 1 }} sur {{ totalPages() }}</span>
+        }
+      </div>
+
+      <div class="rv-grid">
+        @for (review of reviews(); track review.id) {
+          <article class="rv-review">
+            <div class="rv-review-head">
+              <div>
+                <h3>Demande #{{ review.requestId }}</h3>
+                <p class="rv-meta">
+                  Prestataire #{{ review.providerId }} · {{ sourceLabels[review.source] }} ·
+                  {{ formatDate(review.createdAt) }}
+                </p>
+              </div>
+              <span class="rv-badge" [class]="'rv-badge ' + statusClasses[review.status]">
+                {{ statusLabels[review.status] }}
+              </span>
+            </div>
+
+            @if (editingId() === review.id) {
+              <form class="rv-inline-form" [formGroup]="editForm" (ngSubmit)="saveEdit(review)">
+                <div class="rv-field">
+                  <label [for]="'stars-' + review.id">Note</label>
+                  <div class="rv-star-input" [id]="'stars-' + review.id">
+                    @for (star of [1, 2, 3, 4, 5]; track star) {
+                      <button
+                        type="button"
+                        [class.on]="star <= editForm.controls.stars.value"
+                        [attr.aria-label]="star + ' étoiles'"
+                        (click)="editForm.controls.stars.setValue(star)"
+                      >
+                        <i class="bi bi-star-fill"></i>
+                      </button>
+                    }
+                  </div>
+                </div>
+                <div class="rv-field">
+                  <label [for]="'comment-' + review.id">Commentaire</label>
+                  <textarea
+                    class="form-control"
+                    [id]="'comment-' + review.id"
+                    rows="3"
+                    maxlength="1000"
+                    formControlName="comment"
+                  ></textarea>
+                </div>
+                <div class="rv-actions">
+                  <button class="btn btn-brand" type="submit" [disabled]="saving()">
+                    {{ saving() ? 'Enregistrement…' : 'Enregistrer' }}
+                  </button>
+                  <button class="btn btn-outline-secondary" type="button" (click)="cancelEdit()">
+                    Annuler
+                  </button>
+                </div>
+              </form>
+            } @else {
+              <app-star-display [stars]="review.stars" />
+
+              @if (review.comment) {
+                <p class="rv-comment">{{ review.comment }}</p>
+              } @else {
+                <p class="rv-comment rv-comment--empty">Aucun commentaire.</p>
+              }
+
+              @if (review.reply) {
+                <div class="rv-reply">
+                  <div class="rv-reply-head">
+                    <span><i class="bi bi-reply-fill me-1"></i>Réponse du prestataire</span>
+                    <span>{{ formatDate(review.reply.repliedAt) }}</span>
+                  </div>
+                  <p>{{ review.reply.message }}</p>
+                </div>
+              }
+
+              @if (review.moderationComment) {
+                <p class="rv-meta"><strong>Modération :</strong> {{ review.moderationComment }}</p>
+              }
+
+              <div class="rv-review-foot">
+                <span class="rv-meta">Modifié le {{ formatDate(review.updatedAt) }}</span>
+                <div class="rv-actions">
+                  @if (isEditable(review)) {
+                    <button class="btn btn-soft" type="button" (click)="startEdit(review)">
+                      <i class="bi bi-pencil me-1"></i>Modifier
+                    </button>
+                  }
+                  @if (review.status !== 'REMOVED') {
+                    <button
+                      class="btn btn-danger-soft"
+                      type="button"
+                      [disabled]="deletingId() === review.id"
+                      (click)="remove(review)"
+                    >
+                      <i class="bi bi-trash3 me-1"></i>Retirer
+                    </button>
+                  }
+                </div>
+              </div>
+            }
+          </article>
+        }
+      </div>
+
+      @if (totalPages() > 1) {
+        <nav class="rv-pagination" aria-label="Pagination de mes avis">
+          <button
+            class="btn btn-soft"
+            type="button"
+            [disabled]="page() === 0"
+            (click)="load(page() - 1)"
+          >
+            ← Précédent
+          </button>
+          <span>Page {{ page() + 1 }} sur {{ totalPages() }}</span>
+          <button
+            class="btn btn-soft"
+            type="button"
+            [disabled]="page() + 1 >= totalPages()"
+            (click)="load(page() + 1)"
+          >
+            Suivant →
+          </button>
+        </nav>
+      }
+    }
+  </div>
+</section>

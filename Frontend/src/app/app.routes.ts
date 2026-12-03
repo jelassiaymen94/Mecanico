@@ -43,6 +43,12 @@ export const routes: Routes = [
         loadComponent: () =>
           import('./pages/notifications/notifications').then((m) => m.NotificationsComponent),
       },
+      // MS5 - Review & Rating
+      {
+        path: 'reviews',
+        loadChildren: () =>
+          import('./features/reviews/reviews.routes').then((m) => m.REVIEW_ROUTES),
+      },
       // MS3 - Marketplace & live tracking (wrapped so its global styles stay scoped)
       {
         path: '',

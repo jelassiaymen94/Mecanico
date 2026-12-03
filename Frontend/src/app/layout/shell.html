@@ -10,7 +10,7 @@
 
     <nav class="sidebar-nav">
       <span class="nav-caption">Garage</span>
-      @for (item of navItems; track item.path) {
+      @for (item of navItems(); track item.path) {
         <a
           class="nav-link-app"
           [routerLink]="item.path"

@@ -1,5 +1,7 @@
 // MS3 - Marketplace & live tracking (scoped to .mp-scope)
 @use "styles/marketplace";
+// MS5 - Review & Rating (local `rv-` classes)
+@use "styles/reviews";
 
 :root {
   --mc-brand: #0d9488;

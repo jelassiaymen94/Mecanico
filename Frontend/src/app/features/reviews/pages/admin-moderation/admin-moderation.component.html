@@ -1,0 +1,176 @@
+<section class="rv-page">
+  <div class="container">
+    <header class="rv-hero">
+      <div class="rv-hero-copy">
+        <span class="rv-eyebrow">Review &amp; Rating</span>
+        <h1>Modération des avis</h1>
+        <p>
+          Surveillez la qualité des avis, traitez les signalements et appliquez les transitions du
+          cycle de vie : publication, rejet, retrait et restauration.
+        </p>
+      </div>
+      <div class="rv-hero-actions">
+        <button class="btn btn-outline-secondary" type="button" (click)="load(page()); loadStats()">
+          <i class="bi bi-arrow-clockwise me-1"></i> Rafraîchir
+        </button>
+      </div>
+    </header>
+
+    @if (error()) {
+      <div class="rv-alert" role="alert">{{ error() }}</div>
+    }
+
+    @if (stats(); as currentStats) {
+      <div class="rv-stat-grid">
+        <div class="rv-stat">
+          <small>Total</small>
+          <strong>{{ currentStats.total }}</strong>
+        </div>
+        <div class="rv-stat">
+          <small>Note moyenne</small>
+          <strong>{{ averageLabel() }}</strong>
+        </div>
+        <div class="rv-stat">
+          <small>Publiés</small>
+          <strong>{{ statValue('PUBLISHED') }}</strong>
+        </div>
+        <div class="rv-stat">
+          <small>En attente</small>
+          <strong>{{ statValue('PENDING') }}</strong>
+        </div>
+        <div class="rv-stat">
+          <small>Signalés</small>
+          <strong>{{ statValue('FLAGGED') }}</strong>
+        </div>
+        <div class="rv-stat">
+          <small>Retirés</small>
+          <strong>{{ statValue('REMOVED') }}</strong>
+        </div>
+      </div>
+    }
+
+    <div class="rv-filters" role="group" aria-label="Filtrer par statut">
+      @for (filter of filters; track filter.value) {
+        <button
+          type="button"
+          [class.active]="statusFilter() === filter.value"
+          (click)="setFilter(filter.value)"
+        >
+          {{ filter.label }}
+        </button>
+      }
+    </div>
+
+    @if (loading()) {
+      <div class="d-flex justify-content-center py-5">
+        <div class="spinner-border text-success" role="status">
+          <span class="visually-hidden">Chargement…</span>
+        </div>
+      </div>
+    } @else if (reviews().length === 0) {
+      <div class="rv-empty">
+        <i class="bi bi-shield-check"></i>
+        <h2>Rien à modérer</h2>
+        <p>Aucun avis ne correspond à ce filtre. La file de modération est vide.</p>
+      </div>
+    } @else {
+      <div class="rv-section-head">
+        <h2>{{ totalElements() }} avis</h2>
+        @if (totalPages() > 1) {
+          <span>Page {{ page() + 1 }} sur {{ totalPages() }}</span>
+        }
+      </div>
+
+      <div class="rv-grid">
+        @for (review of reviews(); track review.id) {
+          <article class="rv-review">
+            <div class="rv-review-head">
+              <div>
+                <h3>Demande #{{ review.requestId }}</h3>
+                <p class="rv-meta">
+                  Client #{{ review.customerId }} · Prestataire #{{ review.providerId }} ·
+                  {{ formatDate(review.createdAt) }}
+                </p>
+              </div>
+              <span class="rv-badge" [class]="'rv-badge ' + statusClasses[review.status]">
+                {{ statusLabels[review.status] }}
+              </span>
+            </div>
+
+            <app-star-display [stars]="review.stars" />
+
+            @if (review.comment) {
+              <p class="rv-comment">{{ review.comment }}</p>
+            } @else {
+              <p class="rv-comment rv-comment--empty">Aucun commentaire.</p>
+            }
+
+            @if (review.flagReason) {
+              <p class="rv-meta"><strong>Motif du signalement :</strong> {{ review.flagReason }}</p>
+            }
+
+            @if (review.reply) {
+              <div class="rv-reply">
+                <div class="rv-reply-head">
+                  <span><i class="bi bi-reply-fill me-1"></i>Réponse du prestataire</span>
+                  <span>{{ formatDate(review.reply.repliedAt) }}</span>
+                </div>
+                <p>{{ review.reply.message }}</p>
+              </div>
+            }
+
+            @if (review.moderationComment) {
+              <p class="rv-meta">
+                <strong>Dernière décision :</strong> {{ review.moderationComment }}
+              </p>
+            }
+
+            <div class="rv-review-foot">
+              <span class="rv-meta">Mis à jour le {{ formatDate(review.updatedAt) }}</span>
+              <div class="rv-actions">
+                @for (next of transitionsFor(review.status); track next) {
+                  <button
+                    class="btn"
+                    type="button"
+                    [class.btn-brand]="next === 'PUBLISHED'"
+                    [class.btn-soft]="next === 'FLAGGED'"
+                    [class.btn-danger-soft]="next === 'REMOVED' || next === 'REJECTED'"
+                    [disabled]="moderatingId() === review.id"
+                    (click)="moderate(review, next)"
+                  >
+                    {{ actionLabel(next) }}
+                  </button>
+                }
+                @if (transitionsFor(review.status).length === 0) {
+                  <span class="rv-meta">État terminal</span>
+                }
+              </div>
+            </div>
+          </article>
+        }
+      </div>
+
+      @if (totalPages() > 1) {
+        <nav class="rv-pagination" aria-label="Pagination de la modération">
+          <button
+            class="btn btn-soft"
+            type="button"
+            [disabled]="page() === 0"
+            (click)="load(page() - 1)"
+          >
+            ← Précédent
+          </button>
+          <span>Page {{ page() + 1 }} sur {{ totalPages() }}</span>
+          <button
+            class="btn btn-soft"
+            type="button"
+            [disabled]="page() + 1 >= totalPages()"
+            (click)="load(page() + 1)"
+          >
+            Suivant →
+          </button>
+        </nav>
+      }
+    }
+  </div>
+</section>

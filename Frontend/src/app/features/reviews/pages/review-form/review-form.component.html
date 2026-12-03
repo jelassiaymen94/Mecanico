@@ -1,0 +1,101 @@
+<section class="rv-page">
+  <div class="container">
+    <header class="rv-hero">
+      <div class="rv-hero-copy">
+        <span class="rv-eyebrow">Review &amp; Rating</span>
+        <h1>Laisser un avis</h1>
+        <p>
+          Choisissez une demande terminée, attribuez une note de 1 à 5 étoiles et partagez votre
+          expérience. Chaque demande ne peut être évaluée qu'une seule fois.
+        </p>
+      </div>
+      <div class="rv-hero-actions">
+        <a class="btn btn-outline-secondary" routerLink="/reviews/mine">
+          <i class="bi bi-arrow-left me-1"></i> Mes avis
+        </a>
+      </div>
+    </header>
+
+    @if (error()) {
+      <div class="rv-alert" role="alert">{{ error() }}</div>
+    }
+
+    @if (loading()) {
+      <div class="d-flex justify-content-center py-5">
+        <div class="spinner-border text-success" role="status">
+          <span class="visually-hidden">Chargement…</span>
+        </div>
+      </div>
+    } @else if (eligible().length === 0) {
+      <div class="rv-empty">
+        <i class="bi bi-clipboard-check"></i>
+        <h2>Aucune demande à évaluer</h2>
+        <p>
+          Un avis devient possible lorsqu'une de vos demandes est marquée comme terminée par le
+          prestataire. Revenez ici après votre prochaine intervention.
+        </p>
+        <a class="btn btn-soft" routerLink="/reviews/mine">Voir mes avis existants</a>
+      </div>
+    } @else {
+      <form class="rv-card rv-form" [formGroup]="form" (ngSubmit)="submit()">
+        <div class="rv-field">
+          <label>Demande terminée</label>
+          <div class="rv-eligible">
+            @for (request of eligible(); track request.requestId) {
+              <label [class.selected]="form.controls.requestId.value === request.requestId">
+                <input type="radio" formControlName="requestId" [value]="request.requestId" />
+                <span>
+                  <strong>Demande #{{ request.requestId }}</strong>
+                  <small>Prestataire #{{ request.providerId }}</small>
+                  <small>Terminée le {{ formatDate(request.completedAt) }}</small>
+                </span>
+              </label>
+            }
+          </div>
+        </div>
+
+        <div class="rv-field">
+          <label>Votre note</label>
+          <div class="rv-star-input" role="group" aria-label="Note de 1 à 5 étoiles">
+            @for (star of [1, 2, 3, 4, 5]; track star) {
+              <button
+                type="button"
+                [class.on]="star <= form.controls.stars.value"
+                [attr.aria-label]="star + ' étoile' + (star > 1 ? 's' : '')"
+                [attr.aria-pressed]="star === form.controls.stars.value"
+                (click)="selectStars(star)"
+              >
+                <i class="bi bi-star-fill"></i>
+              </button>
+            }
+            <span class="rv-meta ms-2">{{ form.controls.stars.value }} / 5</span>
+          </div>
+        </div>
+
+        <div class="rv-field">
+          <label for="review-comment">Commentaire (facultatif)</label>
+          <textarea
+            class="form-control"
+            id="review-comment"
+            rows="4"
+            maxlength="1000"
+            formControlName="comment"
+            placeholder="Décrivez la qualité de la prestation, les délais, l'accueil…"
+          ></textarea>
+          <div class="form-text d-flex justify-content-between">
+            <span>1000 caractères maximum.</span>
+            <span>{{ form.controls.comment.value.length }} / 1000</span>
+          </div>
+        </div>
+
+        <div class="d-flex flex-wrap gap-2">
+          <button class="btn btn-brand" type="submit" [disabled]="saving()">
+            <i class="bi bi-send me-1"></i>
+            {{ saving() ? 'Publication…' : "Publier l'avis" }}
+          </button>
+          <a class="btn btn-outline-secondary" routerLink="/reviews/mine">Annuler</a>
+        </div>
+      </form>
+    }
+  </div>
+</section>

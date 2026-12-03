@@ -1,0 +1,152 @@
+<section class="rv-page">
+  <div class="container">
+    <header class="rv-hero">
+      <div class="rv-hero-copy">
+        <span class="rv-eyebrow">Review &amp; Rating</span>
+        <h1>Avis reçus</h1>
+        <p>
+          Répondez publiquement aux avis de vos clients. Une seule réponse par avis, modifiable à
+          tout moment — elle apparaît immédiatement sur votre vitrine.
+        </p>
+      </div>
+      <div class="rv-hero-actions">
+        <a class="btn btn-brand" routerLink="/reviews/provider/me">
+          <i class="bi bi-person-badge me-1"></i> Voir ma vitrine
+        </a>
+      </div>
+    </header>
+
+    @if (error()) {
+      <div class="rv-alert" role="alert">{{ error() }}</div>
+    }
+
+    @if (loading()) {
+      <div class="d-flex justify-content-center py-5">
+        <div class="spinner-border text-success" role="status">
+          <span class="visually-hidden">Chargement…</span>
+        </div>
+      </div>
+    } @else {
+      <div class="rv-rating">
+        <div class="rv-rating-value">{{ averageLabel() }}</div>
+        <div>
+          <app-star-display [stars]="rating()?.averageStars ?? 0" />
+          <p class="rv-rating-label">
+            {{ rating()?.totalReviews ?? 0 }} avis publié(s) · Prestataire #{{
+              rating()?.providerId
+            }}
+          </p>
+        </div>
+      </div>
+
+      <div class="rv-section-head">
+        <h2>{{ totalElements() }} avis reçu(s)</h2>
+        @if (totalPages() > 1) {
+          <span>Page {{ page() + 1 }} sur {{ totalPages() }}</span>
+        }
+      </div>
+
+      @if (reviews().length === 0) {
+        <div class="rv-empty">
+          <i class="bi bi-inbox"></i>
+          <h2>Aucun avis pour le moment</h2>
+          <p>Les avis publiés par vos clients apparaîtront ici dès leur première prestation.</p>
+        </div>
+      } @else {
+        <div class="rv-grid">
+          @for (review of reviews(); track review.id) {
+            <article class="rv-review">
+              <div class="rv-review-head">
+                <div>
+                  <h3>Client #{{ review.customerId }}</h3>
+                  <p class="rv-meta">
+                    Demande #{{ review.requestId }} · {{ sourceLabels[review.source] }} ·
+                    {{ formatDate(review.createdAt) }}
+                  </p>
+                </div>
+                <app-star-display [stars]="review.stars" />
+              </div>
+
+              @if (review.comment) {
+                <p class="rv-comment">{{ review.comment }}</p>
+              } @else {
+                <p class="rv-comment rv-comment--empty">Aucun commentaire.</p>
+              }
+
+              @if (editingId() === review.id) {
+                <div class="rv-reply-form">
+                  <label class="form-label" [for]="'reply-' + review.id">
+                    Votre réponse publique
+                  </label>
+                  <textarea
+                    class="form-control"
+                    [id]="'reply-' + review.id"
+                    rows="3"
+                    maxlength="1000"
+                    [ngModel]="draft()"
+                    (ngModelChange)="draft.set($event)"
+                    placeholder="Merci pour votre retour…"
+                  ></textarea>
+                  <div class="rv-actions">
+                    <button
+                      class="btn btn-brand"
+                      type="button"
+                      [disabled]="savingId() === review.id"
+                      (click)="saveReply(review)"
+                    >
+                      {{ savingId() === review.id ? 'Envoi…' : 'Publier la réponse' }}
+                    </button>
+                    <button class="btn btn-outline-secondary" type="button" (click)="cancelReply()">
+                      Annuler
+                    </button>
+                  </div>
+                </div>
+              } @else if (review.reply) {
+                <div class="rv-reply">
+                  <div class="rv-reply-head">
+                    <span><i class="bi bi-reply-fill me-1"></i>Votre réponse</span>
+                    <span>{{ formatDate(review.reply.updatedAt) }}</span>
+                  </div>
+                  <p>{{ review.reply.message }}</p>
+                </div>
+                <div class="rv-actions">
+                  <button class="btn btn-soft" type="button" (click)="openReply(review)">
+                    <i class="bi bi-pencil me-1"></i>Modifier ma réponse
+                  </button>
+                </div>
+              } @else {
+                <div class="rv-actions">
+                  <button class="btn btn-brand" type="button" (click)="openReply(review)">
+                    <i class="bi bi-reply me-1"></i>Répondre
+                  </button>
+                </div>
+              }
+            </article>
+          }
+        </div>
+      }
+
+      @if (totalPages() > 1) {
+        <nav class="rv-pagination" aria-label="Pagination des avis reçus">
+          <button
+            class="btn btn-soft"
+            type="button"
+            [disabled]="page() === 0"
+            (click)="load(page() - 1)"
+          >
+            ← Précédent
+          </button>
+          <span>Page {{ page() + 1 }} sur {{ totalPages() }}</span>
+          <button
+            class="btn btn-soft"
+            type="button"
+            [disabled]="page() + 1 >= totalPages()"
+            (click)="load(page() + 1)"
+          >
+            Suivant →
+          </button>
+        </nav>
+      }
+    }
+  </div>
+</section>
