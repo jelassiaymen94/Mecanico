@@ -9,6 +9,10 @@ spring:
     gateway:
       server:
         webflux:
+          # The gateway and the downstream services both add CORS headers.
+          # Browsers reject duplicate Access-Control-Allow-* headers, so keep one.
+          default-filters:
+            - DedupeResponseHeader=Access-Control-Allow-Origin Access-Control-Allow-Credentials, RETAIN_FIRST
           routes:
             # Users service: auth, profiles, addresses, admin user management, internal lookup
             - id: mecanico-user-service
