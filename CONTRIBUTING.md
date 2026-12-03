@@ -83,6 +83,7 @@ Documentation/                         # architecture, diagrammes (ex. ms<N>-cla
 | 8082 | MS1 — Vehicle Passport |
 | 8083 | Users service (dépôt `Mecanico-Users`) |
 | 8084 | API Gateway |
+| 8085 | MS5 — Review & Rating |
 | 8761 | Eureka |
 | 8180 | Keycloak (Docker) |
 | 3307 | MySQL (Docker) |

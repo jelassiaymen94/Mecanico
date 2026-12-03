@@ -6,7 +6,7 @@
 # Profils :
 #   (aucun)    infrastructure commune : MySQL, MongoDB, RabbitMQ, Keycloak,
 #              Eureka, API Gateway
-#   ms1 / ms3  infrastructure + le microservice choisi
+#   ms1 / ms3 / ms5  infrastructure + le microservice choisi
 #   front      Front-end Angular servi par nginx
 #   all        toute la plateforme (démo / soutenance)
 #
@@ -21,7 +21,8 @@
 #   8084 API Gateway (point d'entrée unique)   8761 Eureka
 #   8180 Keycloak (console admin)              15672 RabbitMQ (interface web)
 #   3307 MySQL                                 27017 MongoDB
-#   8081 MS3 Marketplace   8082 MS1 Vehicle Passport   4201 Front-end
+#   8081 MS3 Marketplace   8082 MS1 Vehicle Passport   8085 MS5 Review & Rating
+#   4201 Front-end
 # =============================================================================
 name: mecanico
 
@@ -219,6 +220,24 @@ services:
       MARKETPLACE_DB_PASSWORD: ${DB_PASSWORD:-mecanico}
     ports:
       - "${MARKETPLACE_PORT:-8081}:8081"
+
+  # MS5 - Review & Rating (MongoDB : mecanico_review_db)
+  review-service:
+    <<: *spring-service
+    profiles: ["ms5", "all"]
+    build: ./Backend/review-service
+    environment:
+      <<: *spring-env
+      SERVER_PORT: 8085
+      MONGODB_URI: mongodb://mongodb:27017/mecanico_review_db
+      EVENTS_ENABLED: ${EVENTS_ENABLED:-false}
+      INTEGRATIONS_ENABLED: ${INTEGRATIONS_ENABLED:-false}
+    ports:
+      - "${REVIEW_PORT:-8085}:8085"
+    depends_on:
+      <<: *service-depends
+      mongodb:
+        condition: service_healthy
 
   # ---------------------------------------------------------------------------
   # MODÈLE - ajouter son microservice (copier, décommenter, remplacer les <...>)
