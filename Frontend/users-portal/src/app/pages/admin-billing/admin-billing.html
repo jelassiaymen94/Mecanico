@@ -1,0 +1,403 @@
+<div class="page-header">
+  <div>
+    <span class="eyebrow">Administration</span>
+    <h1>Billing &amp; Payments</h1>
+    <p>Create assistance quotes &amp; bills, manage Roadside Pass subscriptions, commissions and PDF receipts.</p>
+  </div>
+  <div class="d-flex gap-2">
+    <button
+      type="button"
+      class="btn btn-sm"
+      [class.btn-brand]="activeView() === 'invoices'"
+      [class.btn-outline-secondary]="activeView() !== 'invoices'"
+      (click)="activeView.set('invoices')"
+    >
+      <i class="bi bi-receipt me-1"></i> Invoices
+    </button>
+    <button
+      type="button"
+      class="btn btn-sm"
+      [class.btn-brand]="activeView() === 'simulator'"
+      [class.btn-outline-secondary]="activeView() !== 'simulator'"
+      (click)="openCreateView()"
+    >
+      <i class="bi bi-calculator me-1"></i> Create Bill &amp; Simulator
+    </button>
+  </div>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-6 col-xl-3">
+    <div class="surface stat-card py-3">
+      <div class="stat-head"><span>Total invoices</span><i class="bi bi-receipt text-primary"></i></div>
+      <div class="stat-value" style="font-size: 1.5rem">{{ stats()?.totalInvoices ?? invoices().length }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-xl-3">
+    <div class="surface stat-card py-3">
+      <div class="stat-head"><span>Paid</span><i class="bi bi-check2-circle text-success"></i></div>
+      <div class="stat-value" style="font-size: 1.5rem">{{ stats()?.paidCount ?? '—' }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-xl-3">
+    <div class="surface stat-card py-3">
+      <div class="stat-head"><span>Gross volume</span><i class="bi bi-cash-stack text-info"></i></div>
+      <div class="stat-value" style="font-size: 1.5rem">{{ (stats()?.totalGrossVolume ?? 0) | number: '1.0-0' }} TND</div>
+    </div>
+  </div>
+  <div class="col-6 col-xl-3">
+    <div class="surface stat-card py-3">
+      <div class="stat-head"><span>Commission</span><i class="bi bi-graph-up-arrow text-warning"></i></div>
+      <div class="stat-value" style="font-size: 1.5rem">{{ (stats()?.totalPlatformCommission ?? 0) | number: '1.0-0' }} TND</div>
+    </div>
+  </div>
+</div>
+
+@if (activeView() === 'invoices') {
+  <div class="surface">
+    <div class="surface-header">
+      <form class="filter-row" (ngSubmit)="load()">
+        <div class="filter-search">
+          <i class="bi bi-search"></i>
+          <input class="form-control" [(ngModel)]="keyword" name="keyword" placeholder="Search invoice, request or provider ID…" />
+        </div>
+        <select class="form-select" [(ngModel)]="status" name="status" (change)="load()">
+          <option value="ALL">All statuses</option>
+          <option value="PENDING">PENDING</option>
+          <option value="PAID">PAID</option>
+          <option value="REFUNDED">REFUNDED</option>
+          <option value="CANCELLED">CANCELLED</option>
+        </select>
+        <button type="submit" class="btn btn-brand btn-sm">Apply</button>
+      </form>
+    </div>
+
+    @if (error()) {
+      <div class="alert alert-danger m-3 py-2 px-3 small">{{ error() }}</div>
+    }
+
+    <div class="table-responsive">
+      <table class="table table-app align-middle">
+        <thead>
+          <tr>
+            <th>Invoice</th>
+            <th>Driver &amp; Pickup Provider</th>
+            <th>Subtotal</th>
+            <th>Commission</th>
+            <th>Total</th>
+            <th>Status</th>
+            <th class="text-end">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          @if (loading()) {
+            <tr><td colspan="7" class="text-center py-4 text-muted">Loading invoices…</td></tr>
+          } @else if (invoices().length === 0) {
+            <tr><td colspan="7" class="text-center py-4 text-muted">No invoices found.</td></tr>
+          } @else {
+            @for (inv of invoices(); track inv.id) {
+              <tr>
+                <td>
+                  <strong>FAC-2026-{{ inv.id.toString().padStart(3, '0') }}</strong>
+                  <div class="small text-muted">Req #{{ inv.requestId }}</div>
+                </td>
+                <td>
+                  <strong>{{ userMap().get(inv.driverId) || ('Driver #' + inv.driverId) }}</strong>
+                  <div class="small text-muted">{{ providerMap().get(inv.providerId) || ('Provider #' + inv.providerId) }}</div>
+                </td>
+                <td>{{ inv.subtotal | number: '1.2-2' }} TND</td>
+                <td>{{ inv.commissionAmount | number: '1.2-2' }} TND</td>
+                <td><strong>{{ inv.total | number: '1.2-2' }} TND</strong></td>
+                <td><span class="badge text-bg-dark">{{ inv.status }}</span></td>
+                <td class="text-end d-flex justify-content-end gap-1">
+                  @if (inv.status === 'PENDING' || inv.status === 'ISSUED') {
+                    <button type="button" class="btn btn-sm btn-outline-success" (click)="pay(inv)">Pay</button>
+                    <button type="button" class="btn btn-sm btn-outline-danger" (click)="cancel(inv)">Cancel</button>
+                  }
+                  @if (inv.status === 'PAID') {
+                    <button type="button" class="btn btn-sm btn-outline-warning" (click)="refund(inv)">Refund</button>
+                  }
+                  <button type="button" class="btn btn-sm btn-outline-secondary" (click)="pdf(inv)" title="PDF">
+                    <i class="bi bi-file-earmark-pdf"></i>
+                  </button>
+                </td>
+              </tr>
+            }
+          }
+        </tbody>
+      </table>
+    </div>
+  </div>
+} @else {
+  <div class="row g-4 align-items-start">
+    <!-- LEFT: QUOTE & BILL SIMULATOR -->
+    <div class="col-lg-7">
+      <div class="surface p-4">
+        <div class="d-flex justify-content-between align-items-start mb-3">
+          <div>
+            <h4 class="mb-1 fw-bold">Assistance Quote &amp; Bill Simulator</h4>
+            <p class="small text-muted mb-0">Official kilometric assistance scale (2.50 TND / km).</p>
+          </div>
+          <span class="badge text-bg-light border text-dark">WORKSHOP RATE</span>
+        </div>
+
+        <div class="row g-2 mb-3">
+          <div class="col-md-6">
+            <label class="form-label small fw-semibold text-uppercase text-muted">Driver (User)</label>
+            <select
+              class="form-select form-select-sm"
+              [ngModel]="selectedDriverId"
+              (ngModelChange)="onDriverSelect($event)"
+            >
+              @for (u of users(); track u.id) {
+                <option [value]="u.id">{{ u.fullName }} ({{ u.email }})</option>
+              }
+            </select>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label small fw-semibold text-uppercase text-muted">Provider</label>
+            <select
+              class="form-select form-select-sm"
+              [ngModel]="selectedProviderId"
+              (ngModelChange)="onProviderSelect($event)"
+            >
+              @for (p of providers(); track p.id) {
+                <option [value]="p.id">{{ p.name }} — {{ p.type }}</option>
+              }
+            </select>
+          </div>
+        </div>
+
+        @if (serviceRequests().length > 0) {
+          <div class="mb-3">
+            <label class="form-label small fw-semibold text-uppercase text-muted">Link Service Request (optional)</label>
+            <select class="form-select form-select-sm" (change)="onRequestSelect($any($event.target).value)">
+              <option value="">Custom request ref #{{ requestId }}</option>
+              @for (sr of serviceRequests(); track sr.id) {
+                <option [value]="sr.id">#{{ sr.id }} — {{ sr.title }} ({{ sr.status }})</option>
+              }
+            </select>
+          </div>
+        }
+
+        <div class="mb-3">
+          <label class="form-label small fw-semibold text-uppercase text-muted">Service Type</label>
+          <div class="sim-tile-grid">
+            @for (opt of serviceOptions; track opt.value) {
+              <button
+                type="button"
+                class="sim-tile"
+                [class.active]="serviceType === opt.value"
+                (click)="selectServiceOption(opt)"
+              >
+                <i class="bi" [class]="opt.icon"></i>
+                <strong>{{ opt.label }}</strong>
+                <span>{{ opt.base }} TND base</span>
+              </button>
+            }
+          </div>
+        </div>
+
+        <div class="sim-range-box mb-3">
+          <div class="d-flex justify-content-between align-items-center mb-1">
+            <label class="small fw-semibold text-uppercase text-muted mb-0">Intervention Distance (KM)</label>
+            <span class="fw-bold text-danger">{{ pickupDistanceKm }} km</span>
+          </div>
+          <input
+            type="range"
+            class="form-range"
+            min="0"
+            max="100"
+            [(ngModel)]="pickupDistanceKm"
+          />
+          <div class="d-flex justify-content-between small text-muted">
+            <span>0 km</span>
+            <span>Charguia (15 km)</span>
+            <span>Hammamet (65 km)</span>
+            <span>100 km</span>
+          </div>
+        </div>
+
+        <div class="mb-3">
+          <label class="form-label small fw-semibold text-uppercase text-muted">Urgency Level</label>
+          <div class="row g-2">
+            @for (urg of urgencyOptions; track urg.value) {
+              <div class="col-4">
+                <button
+                  type="button"
+                  class="sim-urg-tile w-100 text-start"
+                  [class.active]="urgency === urg.value"
+                  (click)="selectUrgency(urg.value)"
+                >
+                  <strong class="d-block">{{ urg.label }}</strong>
+                  <small class="text-muted">{{ urg.subtitle }}</small>
+                </button>
+              </div>
+            }
+          </div>
+        </div>
+
+        <div class="row g-2 mb-3">
+          <div class="col-md-8">
+            <label class="form-label small fw-semibold text-uppercase text-muted">Base Flat Rate (TND)</label>
+            <input type="number" class="form-control" min="0" [(ngModel)]="basePrice" />
+          </div>
+          <div class="col-md-4">
+            <label class="form-label small fw-semibold text-uppercase text-muted">Commission (%)</label>
+            <input type="number" class="form-control" min="0" max="50" [(ngModel)]="commissionRate" />
+          </div>
+        </div>
+
+        <div class="mb-3">
+          <label class="form-label small fw-semibold text-uppercase text-muted">Promo Code (Optional)</label>
+          <div class="input-group">
+            <input
+              type="text"
+              class="form-control"
+              placeholder="EX: MECANICO10 OR VIP20"
+              [(ngModel)]="promoCode"
+            />
+            <button type="button" class="btn btn-outline-secondary" (click)="applyPromo()">Apply</button>
+          </div>
+        </div>
+
+        <div class="sim-summary mb-3">
+          <div class="small fw-semibold text-uppercase text-muted mb-2">Estimated Quote Breakdown</div>
+          <div class="sim-row">
+            <span>Base workshop fee</span>
+            <span>{{ basePrice | number: '1.2-2' }} TND</span>
+          </div>
+          <div class="sim-row">
+            <span>Distance ({{ pickupDistanceKm }} km × 2.50 TND)</span>
+            <span>{{ distanceFee() | number: '1.2-2' }} TND</span>
+          </div>
+          <div class="sim-row">
+            <span>Urgency surcharge ({{ urgency }})</span>
+            <span>+{{ urgencySurcharge() | number: '1.2-2' }} TND</span>
+          </div>
+          @if (activeDiscount() > 0 || promoPercent() > 0) {
+            <div class="sim-row text-success">
+              <span>Discount ({{ activePlan() }} {{ activeDiscount() }}% @if (promoPercent()) { + Promo {{ promoPercent() }}% })</span>
+              <span>-{{ activeDiscount() + promoPercent() }}%</span>
+            </div>
+          }
+          <hr class="my-2" />
+          <div class="d-flex justify-content-between align-items-center fw-bold">
+            <span>Estimated Total</span>
+            <span class="fs-5 text-danger">{{ estimatedTotal() | number: '1.2-2' }} TND</span>
+          </div>
+        </div>
+
+        @if (latestQuote(); as q) {
+          <div class="alert alert-success py-2 px-3 small mb-3">
+            Official Quote #{{ q.id }} saved: <strong>{{ q.estimatedTotal | number: '1.2-2' }} TND</strong>
+          </div>
+        }
+
+        <div class="d-flex gap-2">
+          <button
+            type="button"
+            class="btn btn-outline-secondary"
+            [disabled]="saving()"
+            (click)="generateQuoteOnly()"
+          >
+            Generate Quote Only
+          </button>
+          <button
+            type="button"
+            class="btn btn-brand flex-grow-1"
+            [disabled]="saving()"
+            (click)="createBill()"
+          >
+            <i class="bi bi-lightning-charge-fill me-1"></i>
+            {{ saving() ? 'Generating...' : 'Generate Official Quote & Create Bill' }}
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- RIGHT: ROADSIDE PASS SUBSCRIPTIONS -->
+    <div class="col-lg-5">
+      <div class="mb-2">
+        <h4 class="mb-1 fw-bold">MECANICO Roadside Pass</h4>
+        <p class="small text-muted mb-0">
+          Active plan for selected driver: <strong>{{ activePlan() }}</strong> ({{ activeDiscount() }}% discount on bills).
+        </p>
+      </div>
+
+      <div class="d-grid gap-3">
+        <!-- FREE -->
+        <div class="surface p-3" [class.border-success]="activePlan() === 'FREE'">
+          <div class="d-flex justify-content-between align-items-center mb-2">
+            <span class="badge text-bg-light border text-dark">FREE ACCESS</span>
+            @if (activePlan() === 'FREE') {
+              <span class="small fw-semibold text-success">✓ Current plan</span>
+            }
+          </div>
+          <div class="fs-4 fw-bold mb-2">0 <span class="fs-6 fw-normal text-muted">TND / mo</span></div>
+          <ul class="list-unstyled small text-muted mb-3 d-grid gap-1">
+            <li>✓ 24/7 geolocated roadside interventions</li>
+            <li>✓ Standard pay-per-use tariff</li>
+            <li>✕ No bill discount (0%)</li>
+          </ul>
+          <button
+            type="button"
+            class="btn btn-outline-secondary btn-sm w-100"
+            [disabled]="subSaving() || activePlan() === 'FREE'"
+            (click)="activatePlan('FREE')"
+          >
+            {{ activePlan() === 'FREE' ? 'Active Plan' : 'Switch to Free' }}
+          </button>
+        </div>
+
+        <!-- SILVER -->
+        <div class="surface p-3" [class.border-danger]="activePlan() === 'SILVER'">
+          <div class="d-flex justify-content-between align-items-center mb-2">
+            <span class="badge text-bg-secondary">PASS SILVER</span>
+            @if (activePlan() === 'SILVER') {
+              <span class="small fw-semibold text-success">✓ Current plan</span>
+            }
+          </div>
+          <div class="fs-4 fw-bold mb-2">29 <span class="fs-6 fw-normal text-muted">TND / mo</span></div>
+          <ul class="list-unstyled small text-muted mb-3 d-grid gap-1">
+            <li>✓ -5% discount on every assistance invoice</li>
+            <li>✓ Priority urban dispatch</li>
+            <li>✓ Free basic OBD diagnostic</li>
+            <li>✓ Cancel anytime</li>
+          </ul>
+          <button
+            type="button"
+            class="btn btn-brand btn-sm w-100"
+            [disabled]="subSaving() || activePlan() === 'SILVER'"
+            (click)="activatePlan('SILVER')"
+          >
+            {{ activePlan() === 'SILVER' ? 'Active Plan' : 'Activate Pass Silver (29 TND)' }}
+          </button>
+        </div>
+
+        <!-- GOLD -->
+        <div class="surface p-3 sim-gold-card" [class.border-warning]="activePlan() === 'GOLD'">
+          <div class="d-flex justify-content-between align-items-center mb-2">
+            <span class="badge text-bg-warning text-dark">PASS GOLD EXCELLENCE</span>
+            <span class="badge text-bg-warning">RECOMMENDED</span>
+          </div>
+          <div class="fs-4 fw-bold mb-2">59 <span class="fs-6 fw-normal text-muted">TND / mo</span></div>
+          <ul class="list-unstyled small text-muted mb-3 d-grid gap-1">
+            <li>✓ -15% instant discount on all invoices</li>
+            <li>✓ Express towing &amp; 24/7 highway priority</li>
+            <li>✓ Temporary replacement vehicle</li>
+            <li>✓ Dedicated mechanic hotline</li>
+          </ul>
+          <button
+            type="button"
+            class="btn btn-warning btn-sm w-100 fw-semibold"
+            [disabled]="subSaving() || activePlan() === 'GOLD'"
+            (click)="activatePlan('GOLD')"
+          >
+            {{ activePlan() === 'GOLD' ? '✓ Active Plan' : 'Activate Pass Gold (-15% discount)' }}
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+}

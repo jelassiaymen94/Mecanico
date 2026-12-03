@@ -1,0 +1,152 @@
+<div class="auth-shell">
+  <section class="auth-hero">
+    <div class="auth-brand">
+      <span class="auth-brand-mark"><i class="bi bi-wrench-adjustable"></i></span>
+      <span>MECANICO</span>
+    </div>
+
+    <div>
+      <span class="eyebrow" style="color: #e03e36">Rejoindre Mecanico</span>
+      <h1>Votre compte ouvre tout l’écosystème Mecanico.</h1>
+      <p class="lead">
+        Créez votre profil en quelques secondes pour suivre vos véhicules, commander vos pièces et
+        profiter de l’assistance routière en direct.
+      </p>
+
+      <div class="auth-features">
+        <div class="auth-feature">
+          <i class="bi bi-person-check"></i>
+          <span>Choisissez le rôle adapté à votre activité automobile.</span>
+        </div>
+        <div class="auth-feature">
+          <i class="bi bi-speedometer2"></i>
+          <span>Accès immédiat au tableau de bord et au carnet d’entretien véhicule.</span>
+        </div>
+        <div class="auth-feature">
+          <i class="bi bi-star"></i>
+          <span>Gestion centralisée des flottes, adresses et préférences.</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="auth-hero-foot">
+      <span>Mot de passe : 8 caractères minimum.</span>
+      <a href="http://localhost:4202" class="auth-home-link">← Accueil Mecanico</a>
+    </div>
+  </section>
+
+  <section class="auth-panel">
+    <div class="auth-card auth-card--wide">
+      <h2>Create your account</h2>
+      <p class="auth-subtitle">It takes less than a minute.</p>
+
+      @if (error()) {
+        <div class="alert alert-danger py-2 px-3 small" role="alert">
+          <i class="bi bi-exclamation-circle me-1"></i>{{ error() }}
+        </div>
+      }
+
+      <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
+        <div class="row g-3">
+          <div class="col-sm-6">
+            <label class="form-label" for="firstName">First name</label>
+            <input id="firstName" class="form-control" formControlName="firstName" autocomplete="given-name" />
+            @if (form.controls.firstName.touched && form.controls.firstName.invalid) {
+              <div class="text-danger small mt-1">First name is required.</div>
+            }
+          </div>
+          <div class="col-sm-6">
+            <label class="form-label" for="lastName">Last name</label>
+            <input id="lastName" class="form-control" formControlName="lastName" autocomplete="family-name" />
+            @if (form.controls.lastName.touched && form.controls.lastName.invalid) {
+              <div class="text-danger small mt-1">Last name is required.</div>
+            }
+          </div>
+
+          <div class="col-12">
+            <label class="form-label" for="regEmail">Email address</label>
+            <input id="regEmail" type="email" class="form-control" formControlName="email" autocomplete="email" />
+            @if (form.controls.email.touched && form.controls.email.invalid) {
+              <div class="text-danger small mt-1">Enter a valid email address.</div>
+            }
+          </div>
+
+          <div class="col-sm-6">
+            <label class="form-label" for="regPhone">Phone <span class="text-muted-app">(optional)</span></label>
+            <input id="regPhone" class="form-control" formControlName="phone" autocomplete="tel" placeholder="+216 ..." />
+          </div>
+          <div class="col-sm-6">
+            <label class="form-label" for="regCompany">Company <span class="text-muted-app">(optional)</span></label>
+            <input id="regCompany" class="form-control" formControlName="companyName" />
+          </div>
+
+          <div class="col-12">
+            <label class="form-label">I am a…</label>
+            <div class="role-options">
+              @for (role of roles; track role.value) {
+                <label class="role-option" [class.selected]="form.controls.role.value === role.value">
+                  <input type="radio" formControlName="role" [value]="role.value" />
+                  <span>
+                    <strong>{{ role.label }}</strong>
+                    <small>{{ role.hint }}</small>
+                  </span>
+                </label>
+              }
+            </div>
+          </div>
+
+          <div class="col-sm-6">
+            <label class="form-label" for="regPassword">Password</label>
+            <input
+              id="regPassword"
+              [type]="showPassword() ? 'text' : 'password'"
+              class="form-control"
+              formControlName="password"
+              autocomplete="new-password"
+            />
+            @if (form.controls.password.touched && form.controls.password.invalid) {
+              <div class="text-danger small mt-1">Use at least 8 characters.</div>
+            }
+          </div>
+          <div class="col-sm-6">
+            <label class="form-label" for="regConfirm">Confirm password</label>
+            <input
+              id="regConfirm"
+              [type]="showPassword() ? 'text' : 'password'"
+              class="form-control"
+              formControlName="confirmPassword"
+              autocomplete="new-password"
+            />
+            @if (form.errors?.['mismatch'] && form.controls.confirmPassword.touched) {
+              <div class="text-danger small mt-1">Passwords do not match.</div>
+            }
+          </div>
+
+          <div class="col-12">
+            <div class="form-check">
+              <input
+                class="form-check-input"
+                type="checkbox"
+                id="showPasswords"
+                [checked]="showPassword()"
+                (change)="showPassword.set(!showPassword())"
+              />
+              <label class="form-check-label small" for="showPasswords">Show passwords</label>
+            </div>
+          </div>
+        </div>
+
+        <button type="submit" class="btn btn-brand w-100 mt-3" [disabled]="loading()">
+          @if (loading()) {
+            <span class="spinner-border spinner-border-sm me-2"></span>
+          }
+          Create account
+        </button>
+      </form>
+
+      <div class="auth-switch">
+        Already registered? <a routerLink="/login">Sign in</a>
+      </div>
+    </div>
+  </section>
+</div>

@@ -6,8 +6,8 @@ déterministe, accompagné d'un portail Angular.
 
 > Module AWD — Architecture Web Distribuée — 2026-2027
 
-Le service **Users** (authentification, profils, rôles, adresses, administration) vit dans le
-dépôt voisin `../Mecanico-Users`.
+Le service **Users** (authentification, profils, rôles, adresses, administration) est intégré
+dans `Backend/user-service`.
 
 ## Sommaire
 
@@ -75,25 +75,27 @@ flowchart LR
 ```
 Mecanico/
 ├── Backend/
-│   └── vehicle-passport-service/     # Spring Boot MS1 (port 8082)
+│   ├── api-gateway/                  # Spring Cloud Gateway (port 8084)
+│   ├── eureka-server/                # Netflix Eureka Server (port 8761)
+│   ├── user-service/                 # Spring Boot Users (port 8083)
+│   ├── vehicle-passport-service/     # Spring Boot MS1 (port 8082)
+│   ├── marketplace-service/          # Spring Boot MS3 Marketplace (port 8085)
+│   └── dispatch-service/             # Spring Boot MS3 Dispatch & Live Tracking (port 8086)
 ├── Database/
-│   └── 02_mecanico_vehicle_passport_db.sql
+│   ├── 01_mecanico_users_db.sql
+│   ├── 02_mecanico_vehicle_passport_db.sql
+│   ├── 03_mecanico_marketplace_db.sql
+│   └── 04_mecanico_dispatch_db.sql
 ├── Documentation/
 │   ├── architecture.md               # contrat API, modèle, règles, sécurité
+│   ├── users-architecture.md         # architecture et contrat API Users
 │   ├── Diagrams/ms1-class-diagram.mmd
 │   └── Presentation/
-├── Frontend/                         # Angular Vehicle Passport (port 4201)
+├── Frontend/
+│   ├── users-portal/                 # Angular Users portal (port 4200)
+│   ├── vehicle-passport-portal/      # Angular Vehicle Passport (port 4201)
+│   └── marketplace-portal/           # Angular Marketplace & Live Tracking (port 4202)
 └── README.md
-```
-
-Dépôt voisin :
-
-```
-Mecanico-Users/
-├── Backend/user-service/             # Spring Boot Users (port 8083)
-├── Database/01_mecanico_users_db.sql
-├── Documentation/architecture.md
-└── Frontend/                         # Angular Users portal (port 4200)
 ```
 
 ## Bases de données
@@ -102,8 +104,10 @@ Deux schémas MySQL indépendants :
 
 | Base | Script | Service |
 |---|---|---|
-| `mecanico_users_db` | `Mecanico-Users/Database/01_mecanico_users_db.sql` | Users :8083 |
-| `mecanico_vehicle_passport_db` | `Mecanico/Database/02_mecanico_vehicle_passport_db.sql` | Passport :8082 |
+| `mecanico_users_db` | `Database/01_mecanico_users_db.sql` | Users :8083 |
+| `mecanico_vehicle_passport_db` | `Database/02_mecanico_vehicle_passport_db.sql` | Passport :8082 |
+| `mecanico_marketplace_db` | `Database/03_mecanico_marketplace_db.sql` (+ Flyway) | Marketplace :8085 |
+| `mecanico_dispatch_db` | `Database/04_mecanico_dispatch_db.sql` (+ Flyway) | Dispatch :8086 |
 
 ### Import avec WAMP
 
@@ -111,8 +115,10 @@ Deux schémas MySQL indépendants :
 2. Importer les scripts via phpMyAdmin **ou** en ligne de commande :
 
 ```bash
-mysql -u root < "Mecanico-Users/Database/01_mecanico_users_db.sql"
-mysql -u root < "Mecanico/Database/02_mecanico_vehicle_passport_db.sql"
+mysql -u root < "Database/01_mecanico_users_db.sql"
+mysql -u root < "Database/02_mecanico_vehicle_passport_db.sql"
+mysql -u root < "Database/03_mecanico_marketplace_db.sql"
+mysql -u root < "Database/04_mecanico_dispatch_db.sql"
 ```
 
 3. Créer l'utilisateur applicatif utilisé par les deux services :
@@ -134,10 +140,15 @@ Les scripts créent les tables, le catalogue véhicules et un jeu de données de
 
 Prérequis : **JDK 21+**, **Maven 3.9+**, **Node.js 22+**, **npm 11+**, MySQL (WAMP).
 
+### Lancement en un clic (IntelliJ IDEA ou PowerShell)
+
+- **IntelliJ IDEA** : sélectionner la configuration **`Mecanico - Start All`** dans la barre d'exécution en haut à droite. Elle démarre les 6 services Spring Boot, les 3 portails Angular et affiche dans la console tous les ports et liens cliquables (`00 Mecanico Service Links`).
+- **PowerShell** : exécuter `.\start-all.ps1` (ou `.\print-links.ps1` pour afficher uniquement le récapitulatif des ports et URLs).
+
 ### 1. Users service — port 8083
 
 ```bash
-cd Mecanico-Users/Backend/user-service
+cd Backend/user-service
 mvn clean package
 java -jar target/user-service-0.0.1-SNAPSHOT.jar
 ```
@@ -148,7 +159,7 @@ java -jar target/user-service-0.0.1-SNAPSHOT.jar
 ### 2. Passport service — port 8082
 
 ```bash
-cd Mecanico/Backend/vehicle-passport-service
+cd Backend/vehicle-passport-service
 mvn clean package
 java -jar target/vehicle-passport-service-0.0.1-SNAPSHOT.jar
 ```
@@ -159,7 +170,7 @@ java -jar target/vehicle-passport-service-0.0.1-SNAPSHOT.jar
 ### 3. Portail Users — port 4200
 
 ```bash
-cd Mecanico-Users/Frontend
+cd Frontend/users-portal
 npm install
 npm start -- --port 4200
 ```
@@ -167,9 +178,17 @@ npm start -- --port 4200
 ### 4. Portail Vehicle Passport — port 4201
 
 ```bash
-cd Mecanico/Frontend
+cd Frontend/vehicle-passport-portal
 npm install
 npm start -- --port 4201
+```
+
+### 5. Portail Marketplace & Live Tracking — port 4202
+
+```bash
+cd Frontend/marketplace-portal
+npm install
+npm start
 ```
 
 Ouvrir http://localhost:4201. Le portail interroge le Users service sur 8083 puis le service

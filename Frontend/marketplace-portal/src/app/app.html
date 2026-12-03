@@ -1,0 +1,146 @@
+<div class="site-shell">
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" routerLink="/" aria-label="Mecanico, retour à l'accueil">
+        <span class="brand-mark" aria-hidden="true">M</span>
+        <span class="brand-name">MECANICO<span class="brand-dot">.</span></span>
+      </a>
+
+      <nav class="main-nav" aria-label="Navigation principale">
+        <a routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">
+          Accueil
+        </a>
+        <a routerLink="/marketplace" routerLinkActive="active">Marketplace</a>
+        <a routerLink="/dispatch" routerLinkActive="active">Dépannage</a>
+        <a routerLink="/requests" routerLinkActive="active">Demandes</a>
+        <a routerLink="/providers" routerLinkActive="active">Prestataires</a>
+        <a routerLink="/billing" routerLinkActive="active">Facturation</a>
+        <a routerLink="/reviews" routerLinkActive="active">Avis</a>
+        <span class="nav-divider" aria-hidden="true"></span>
+        <a routerLink="/garage" routerLinkActive="active">Mon Garage</a>
+        <a routerLink="/profile" routerLinkActive="active">Mon Profil</a>
+      </nav>
+
+      <div class="header-actions">
+        <a class="btn btn-primary header-cta" routerLink="/marketplace/new">Publier une annonce</a>
+
+        <div class="profile-menu-wrap" (click)="$event.stopPropagation()">
+          <button
+            type="button"
+            class="profile-circle-btn"
+            aria-label="Menu profil et tableau de bord"
+            [attr.aria-expanded]="profileMenuOpen()"
+            (click)="toggleProfileMenu($event)"
+          >
+            @if (auth.activeInitials()) {
+              <span class="profile-initials">{{ auth.activeInitials() }}</span>
+            } @else {
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+                <circle cx="12" cy="7" r="4" />
+              </svg>
+            }
+          </button>
+
+          @if (profileMenuOpen()) {
+            <div class="profile-dropdown" role="menu">
+              <div class="dropdown-head">
+                @if (auth.currentSession(); as sess) {
+                  <strong>{{ sess.user.fullName }}</strong>
+                  <small>{{ sess.user.email }} · {{ sess.user.role }}</small>
+                } @else {
+                  <strong>Mon Espace Mecanico</strong>
+                  <small>Connectez-vous à votre compte</small>
+                }
+              </div>
+              <div class="dropdown-items">
+                <a class="dropdown-item" routerLink="/profile" (click)="closeProfileMenu()">
+                  Mon profil &amp; paramètres
+                </a>
+                <a class="dropdown-item" routerLink="/garage" (click)="closeProfileMenu()">
+                  Mon garage &amp; véhicules
+                </a>
+                <a class="dropdown-item" routerLink="/billing" (click)="closeProfileMenu()">
+                  Factures &amp; abonnements
+                </a>
+                @if (auth.isAdmin()) {
+                  <div class="dropdown-divider"></div>
+                  <a class="dropdown-item dropdown-item--admin" href="http://localhost:4200/dashboard" (click)="closeProfileMenu()">
+                    <span>Admin Dashboard</span>
+                    <span class="admin-badge">Admin</span>
+                  </a>
+                }
+                <div class="dropdown-divider"></div>
+                <button type="button" class="dropdown-item dropdown-item--btn" (click)="openAccountModal()">
+                  Connexion / Changer de compte
+                </button>
+              </div>
+            </div>
+          }
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <router-outlet />
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <span>Mecanico — Animés par la passion. Propulsés par l’expertise.</span>
+      <span>Plateforme automobile unifiée</span>
+    </div>
+  </footer>
+</div>
+
+@if (accountModalOpen()) {
+  <div class="mc-modal-backdrop" (click)="closeAccountModal()">
+    <div class="mc-modal" (click)="$event.stopPropagation()" role="dialog" aria-modal="true" aria-label="Changer de compte ou se déconnecter">
+      <div class="mc-modal-head">
+        <div>
+          <strong>Comptes &amp; Session</strong>
+          <small>Choisissez un profil ou connectez-vous avec un autre compte.</small>
+        </div>
+        <button type="button" class="mc-modal-close" (click)="closeAccountModal()" aria-label="Fermer">×</button>
+      </div>
+
+      <div class="mc-modal-body">
+        @if (authError()) {
+          <div style="color: var(--danger); font-size: 0.82rem; margin-bottom: 0.65rem">{{ authError() }}</div>
+        }
+        <div class="mc-accounts-list">
+          @for (acc of auth.dbDemoProfiles; track acc.email) {
+            <button
+              type="button"
+              class="mc-account-row"
+              [class.active]="acc.email === auth.activeEmail()"
+              [disabled]="signingInEmail() === acc.email"
+              (click)="signInAs(acc.email)"
+            >
+              <span class="mc-avatar">{{ acc.initials }}</span>
+              <span class="mc-account-info">
+                <strong>{{ acc.name }}</strong>
+                <small>{{ acc.email }} · {{ acc.role }}</small>
+              </span>
+              @if (acc.email === auth.activeEmail()) {
+                <span class="mc-active-pill">Actif</span>
+              } @else if (signingInEmail() === acc.email) {
+                <span class="mc-active-pill">...</span>
+              }
+            </button>
+          }
+        </div>
+      </div>
+
+      <div class="mc-modal-foot">
+        <button type="button" class="btn btn-secondary" (click)="goToLogin()">
+          Changer / Ajouter un compte
+        </button>
+        <button type="button" class="btn btn-danger" (click)="logoutToHome()">
+          Déconnexion (Accueil)
+        </button>
+      </div>
+    </div>
+  </div>
+}

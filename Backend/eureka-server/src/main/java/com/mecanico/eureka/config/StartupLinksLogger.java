@@ -33,6 +33,8 @@ public class StartupLinksLogger implements ApplicationRunner {
         log.info(" Gateway     : http://localhost:8084");
         log.info(" Users       : http://localhost:8083");
         log.info(" Passport    : http://localhost:8082");
+        log.info(" Marketplace : http://localhost:8085");
+        log.info(" Dispatch    : http://localhost:8086");
         log.info("============================================================");
         log.info("");
     }

@@ -1,0 +1,60 @@
+.filter-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+  width: 100%;
+}
+
+.filter-search {
+  position: relative;
+  flex: 1 1 220px;
+  min-width: 200px;
+}
+
+.filter-search .bi {
+  position: absolute;
+  top: 50%;
+  left: 0.75rem;
+  transform: translateY(-50%);
+  color: var(--mc-muted);
+  font-size: 0.85rem;
+}
+
+.filter-search .form-control {
+  padding-left: 2.1rem;
+}
+
+.filter-row .form-select {
+  flex: 0 1 165px;
+  min-width: 140px;
+}
+
+.user-cell {
+  min-width: 0;
+  line-height: 1.25;
+}
+
+.user-cell strong {
+  display: block;
+  font-size: 0.85rem;
+}
+
+.user-cell span {
+  display: block;
+  font-size: 0.73rem;
+}
+
+.table-footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.9rem 1.25rem;
+  border-top: 1px solid var(--mc-line);
+}
+
+.page-btn {
+  min-width: 2rem;
+}

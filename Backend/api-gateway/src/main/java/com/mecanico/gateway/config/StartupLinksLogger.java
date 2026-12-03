@@ -33,7 +33,13 @@ public class StartupLinksLogger implements ApplicationRunner {
         log.info(" Eureka      : http://localhost:8761");
         log.info(" Users API   : " + base + "/api/auth/login");
         log.info(" Passport API: " + base + "/api/vehicles");
-        log.info(" Portal      : http://localhost:4201");
+        log.info(" Market API  : " + base + "/api/v1/listings");
+        log.info(" Dispatch API: " + base + "/api/v1/providers");
+        log.info(" Billing API : " + base + "/billing/invoices");
+        log.info(" Provider API: " + base + "/api/providers");
+        log.info(" Request API : " + base + "/api/requests");
+        log.info(" Hub / Market: http://localhost:4202");
+        log.info(" Passport UI : http://localhost:4201");
         log.info(" Users portal: http://localhost:4200");
         log.info("============================================================");
         log.info("");

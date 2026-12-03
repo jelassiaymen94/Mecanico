@@ -1,0 +1,209 @@
+<section class="requests-page">
+  <div class="container">
+    <header class="req-hero">
+      <div class="hero-copy">
+        <h1>Demandes d'intervention</h1>
+        <p>
+          Créez, suivez et pilotez vos demandes de réparation, pièces détachées ou location
+          d'outillage en temps réel.
+        </p>
+      </div>
+      <div class="hero-kpis">
+        <div class="kpi-box">
+          <strong>{{ requests().length }}</strong>
+          <span>Demandes</span>
+        </div>
+        <div class="kpi-box">
+          <strong>{{ inProgressCount() }}</strong>
+          <span>En cours</span>
+        </div>
+        <div class="kpi-box">
+          <strong>{{ completedCount() }}</strong>
+          <span>Terminées</span>
+        </div>
+        <button type="button" class="btn btn-primary" (click)="openCreateModal()">
+          + Nouvelle demande
+        </button>
+      </div>
+    </header>
+
+    @if (statusMessage()) {
+      <div class="alert-ok">{{ statusMessage() }}</div>
+    }
+    @if (errorMessage()) {
+      <div class="alert-err">{{ errorMessage() }}</div>
+    }
+
+    <div class="filter-bar card">
+      <select [ngModel]="filterCategory()" (ngModelChange)="filterCategory.set($event); loadRequests()">
+        <option value="">Toutes catégories</option>
+        @for (c of categories; track c) {
+          <option [value]="c">{{ categoryLabels[c] }}</option>
+        }
+      </select>
+      <select [ngModel]="filterStatus()" (ngModelChange)="filterStatus.set($event); loadRequests()">
+        <option value="">Tous statuts</option>
+        @for (s of statuses; track s) {
+          <option [value]="s">{{ statusLabels[s] }}</option>
+        }
+      </select>
+      <button type="button" class="btn btn-secondary" (click)="filterCategory.set(''); filterStatus.set(''); loadRequests()">
+        Réinitialiser
+      </button>
+    </div>
+
+    @if (loading()) {
+      <div class="card empty-box">Chargement des demandes...</div>
+    } @else if (requests().length === 0) {
+      <div class="card empty-box">
+        <strong>Aucune demande d'intervention</strong>
+        <p>Créez votre première demande pour déclencher la prise en charge.</p>
+      </div>
+    } @else {
+      <div class="req-grid">
+        @for (r of requests(); track r.id) {
+          <article class="req-card card">
+            <div class="req-top">
+              <span class="req-cat">{{ categoryLabels[r.category] }}</span>
+              <span class="req-status" [attr.data-status]="r.status">{{ statusLabels[r.status] }}</span>
+            </div>
+            <h3>{{ r.title }}</h3>
+            <p class="req-desc">{{ r.description || 'Aucune description complémentaire.' }}</p>
+            <div class="req-meta">
+              <span>{{ vehicleLabel(r.vehicleId) }} · {{ r.city || 'Tunisie' }}</span>
+              <span class="prio-pill">{{ r.priority }}</span>
+            </div>
+            <div class="req-foot">
+              <small>{{ r.createdAt | date: 'dd MMM yyyy' }}</small>
+              <div class="req-foot-actions">
+                @if (isOwnRequest(r) && (r.status === 'CREATED' || r.status === 'MATCHING')) {
+                  <button type="button" class="btn btn-ghost btn-sm" (click)="openEditModal(r)">
+                    Modifier
+                  </button>
+                }
+                <button type="button" class="btn btn-secondary btn-sm" (click)="openDetails(r)">
+                  Historique &amp; actions →
+                </button>
+              </div>
+            </div>
+          </article>
+        }
+      </div>
+    }
+  </div>
+</section>
+
+@if (selectedDetails(); as det) {
+  <div class="mc-modal-backdrop" (click)="selectedDetails.set(null)">
+    <div class="mc-modal req-modal" (click)="$event.stopPropagation()" role="dialog" aria-modal="true">
+      <div class="mc-modal-head">
+        <div>
+          <strong>Demande #{{ det.request.id }} · {{ det.request.title }}</strong>
+          <small>{{ categoryLabels[det.request.category] }} · {{ statusLabels[det.request.status] }}</small>
+        </div>
+        <button type="button" class="mc-modal-close" (click)="selectedDetails.set(null)">×</button>
+      </div>
+      <div class="mc-modal-body req-detail-body">
+        <p>{{ det.request.description || 'Pas de description.' }}</p>
+        <div class="actions-bar">
+          @if (isOwnRequest(det.request) && (det.request.status === 'CREATED' || det.request.status === 'MATCHING')) {
+            <button type="button" class="btn btn-secondary btn-sm" (click)="openEditModal(det.request)" [disabled]="saving()">
+              Modifier la demande
+            </button>
+          }
+          @if (isOwnRequest(det.request) && (det.request.status === 'CREATED' || det.request.status === 'MATCHING' || det.request.status === 'ASSIGNED')) {
+            <button type="button" class="btn btn-ghost btn-sm" (click)="transition(det.request.id, 'CANCELLED')" [disabled]="saving()">
+              Annuler la demande
+            </button>
+          }
+          @if (!isOwnRequest(det.request)) {
+            <small class="muted-note">Demande créée par {{ det.request.customerId }}.</small>
+          } @else if (det.request.status === 'IN_PROGRESS' || det.request.status === 'COMPLETED' || det.request.status === 'CANCELLED') {
+            <small class="muted-note">Statut « {{ statusLabels[det.request.status] }} » — modification et annulation verrouillées.</small>
+          }
+        </div>
+
+        <h4>Historique des statuts</h4>
+        <div class="timeline">
+          @for (h of det.history; track h.id) {
+            <div class="tl-row">
+              <strong>{{ statusLabels[h.newStatus] }}</strong>
+              <span>{{ h.comment || 'Transition effectuée' }}</span>
+              <small>{{ h.changedAt | date: 'dd MMM HH:mm' }}</small>
+            </div>
+          }
+        </div>
+      </div>
+    </div>
+  </div>
+}
+
+@if (showCreateModal()) {
+  <div class="mc-modal-backdrop" (click)="showCreateModal.set(false)">
+    <div class="mc-modal req-modal" (click)="$event.stopPropagation()">
+      <div class="mc-modal-head">
+        <div>
+          <strong>{{ editingRequestId() ? 'Modifier la demande #' + editingRequestId() : 'Nouvelle demande d\'intervention' }}</strong>
+          <small>{{ editingRequestId() ? 'Mettez à jour les détails de votre demande.' : 'Envoyez une demande au réseau Mecanico.' }}</small>
+        </div>
+        <button type="button" class="mc-modal-close" (click)="showCreateModal.set(false)">×</button>
+      </div>
+      <form class="mc-modal-body create-form" (ngSubmit)="createRequest()">
+        <div class="field">
+          <label>Titre de la demande</label>
+          <input [(ngModel)]="newTitle" name="newTitle" placeholder="Ex: Remplacement plaquettes de frein avant" required />
+        </div>
+        <div class="form-row">
+          <div class="field">
+            <label>Catégorie</label>
+            <select [(ngModel)]="newCategory" name="newCategory">
+              @for (c of categories; track c) {
+                <option [value]="c">{{ categoryLabels[c] }}</option>
+              }
+            </select>
+          </div>
+          <div class="field">
+            <label>Priorité</label>
+            <select [(ngModel)]="newPriority" name="newPriority">
+              <option value="LOW">Basse</option>
+              <option value="NORMAL">Normale</option>
+              <option value="URGENT">Urgente</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Véhicule</label>
+            @if (vehicles().length > 0) {
+              <select [(ngModel)]="newVehicleId" name="newVehicleId" required>
+                @for (v of vehicles(); track v.id) {
+                  <option [ngValue]="v.id">{{ v.brandName }} {{ v.modelName }} ({{ v.plate }})</option>
+                }
+              </select>
+            } @else {
+              <input type="number" [(ngModel)]="newVehicleId" name="newVehicleId" min="1" required />
+            }
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="field">
+            <label>Ville</label>
+            <input [(ngModel)]="newCity" name="newCity" />
+          </div>
+          <div class="field">
+            <label>Adresse</label>
+            <input [(ngModel)]="newAddress" name="newAddress" placeholder="Les Berges du Lac..." />
+          </div>
+        </div>
+        <div class="field">
+          <label>Description</label>
+          <input [(ngModel)]="newDescription" name="newDescription" placeholder="Symptômes ou détails utiles..." />
+        </div>
+        <div class="modal-cta-row">
+          <button type="button" class="btn btn-ghost" (click)="showCreateModal.set(false)">Annuler</button>
+          <button type="submit" class="btn btn-primary" [disabled]="saving()">
+            {{ editingRequestId() ? 'Enregistrer' : 'Créer la demande' }}
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+}

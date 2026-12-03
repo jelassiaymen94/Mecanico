@@ -1,0 +1,309 @@
+<section class="marketplace-page">
+  <div class="container">
+    <header class="mp-hero">
+      <img class="mp-hero-bg" src="/parts-showcase.jpg" alt="" aria-hidden="true" />
+      <div class="mp-hero-scrim" aria-hidden="true"></div>
+
+      <div class="mp-hero-inner">
+        <div class="mp-hero-top">
+          <div class="mp-live-badge">
+            <span class="pulse-dot" aria-hidden="true"></span>
+            Catalogue en direct · Pièces vérifiées Tunisie
+          </div>
+          <div class="mp-hero-actions">
+            <button type="button" class="btn-cart-trigger" (click)="cartOpen.set(true)">
+              <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2">
+                <circle cx="9" cy="21" r="1" />
+                <circle cx="20" cy="21" r="1" />
+                <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6" />
+              </svg>
+              <span>Panier</span>
+              @if (cartCount() > 0) {
+                <span class="cart-badge">{{ cartCount() }}</span>
+              }
+            </button>
+            <a class="btn btn-primary" routerLink="/marketplace/new">+ Publier une annonce</a>
+          </div>
+        </div>
+
+        <div class="mp-hero-copy">
+          <h1>La bonne pièce. En direct.</h1>
+          <p>
+            Freinage, moteur, suspension et électronique : comparez les pièces disponibles près de
+            chez vous et commandez en toute confiance.
+          </p>
+        </div>
+
+        <form class="mp-hero-search" [formGroup]="filters" (ngSubmit)="loadListings(0)">
+          <label class="hero-search-input">
+            <span class="sr-only">Rechercher une pièce</span>
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <circle cx="11" cy="11" r="8" />
+              <line x1="21" y1="21" x2="16.65" y2="16.65" />
+            </svg>
+            <input
+              type="search"
+              formControlName="q"
+              placeholder="Rechercher une pièce, référence, marque ou modèle (ex: Brembo, Clio 4, 1.5 dCi)..."
+            />
+          </label>
+          <input class="hero-city-input" formControlName="city" placeholder="Ville (Tunis, Sfax...)" />
+          <button class="btn btn-primary" type="submit">Rechercher</button>
+        </form>
+      </div>
+    </header>
+
+    <div class="category-rail" role="tablist" aria-label="Catégories de pièces">
+      <button
+        type="button"
+        class="cat-pill"
+        [class.active]="filters.getRawValue().category === ''"
+        (click)="selectCategory('')"
+      >
+        Toutes
+      </button>
+      @for (option of categoryOptions; track option.value) {
+        <button
+          type="button"
+          class="cat-pill"
+          [class.active]="filters.getRawValue().category === option.value"
+          (click)="selectCategory(option.value)"
+        >
+          {{ option.label }}
+        </button>
+      }
+    </div>
+
+    <div class="mp-toolbar card">
+      <div class="quick-chips">
+        <button
+          type="button"
+          class="q-chip"
+          [class.active]="filters.getRawValue().status === 'VERIFIED'"
+          (click)="toggleVerifiedQuick()"
+        >
+          Vérifiées uniquement
+        </button>
+        <button
+          type="button"
+          class="q-chip"
+          [class.active]="onlyNew()"
+          (click)="onlyNew.set(!onlyNew())"
+        >
+          Neuf OEM
+        </button>
+        <button
+          type="button"
+          class="q-chip"
+          [class.active]="maxPrice250()"
+          (click)="maxPrice250.set(!maxPrice250())"
+        >
+          ≤ 250 TND
+        </button>
+        <button
+          type="button"
+          class="q-chip"
+          [class.active]="onlyFavorites()"
+          (click)="onlyFavorites.set(!onlyFavorites())"
+        >
+          Favoris ({{ favorites().length }})
+        </button>
+      </div>
+
+      <div class="toolbar-right">
+        <select
+          class="sort-select"
+          [value]="sortBy()"
+          (change)="sortBy.set($any($event.target).value)"
+          aria-label="Trier les annonces"
+        >
+          <option value="recent">Plus récentes</option>
+          <option value="priceAsc">Prix croissant</option>
+          <option value="priceDesc">Prix décroissant</option>
+        </select>
+
+        <div class="view-switch" role="group" aria-label="Mode d'affichage">
+          <button
+            type="button"
+            [class.active]="viewMode() === 'grid'"
+            (click)="viewMode.set('grid')"
+            title="Vue grille"
+          >
+            Grille
+          </button>
+          <button
+            type="button"
+            [class.active]="viewMode() === 'list'"
+            (click)="viewMode.set('list')"
+            title="Vue liste"
+          >
+            Liste
+          </button>
+        </div>
+
+        <button class="btn btn-ghost btn-sm" type="button" (click)="resetFilters()">
+          Réinitialiser
+        </button>
+      </div>
+    </div>
+
+    <div class="results-head">
+      <p>
+        <strong>{{ displayedListings().length }}</strong> annonce(s) affichée(s)
+        @if (totalElements() !== displayedListings().length) {
+          <span class="muted">sur {{ totalElements() }} au total</span>
+        }
+      </p>
+      @if (totalPages() > 1) {
+        <span>Page {{ page() + 1 }} sur {{ totalPages() }}</span>
+      }
+    </div>
+
+    @if (error()) {
+      <div class="alert alert-error" role="alert">{{ error() }}</div>
+    }
+
+    @if (loading()) {
+      <div class="listing-grid" aria-label="Chargement des annonces">
+        @for (skeleton of [1, 2, 3, 4, 5, 6]; track skeleton) {
+          <div class="skeleton-card" aria-hidden="true"></div>
+        }
+      </div>
+    } @else if (displayedListings().length === 0) {
+      <div class="empty-state card">
+        <h2>Aucune annonce pour ces critères</h2>
+        <p>Modifiez vos filtres ou publiez votre propre pièce détachée sur le marketplace.</p>
+        <div class="empty-actions">
+          <button class="btn btn-secondary" type="button" (click)="resetFilters()">
+            Effacer les filtres
+          </button>
+          <a class="btn btn-primary" routerLink="/marketplace/new">Publier une annonce</a>
+        </div>
+      </div>
+    } @else {
+      <div class="listing-grid" [class.is-list]="viewMode() === 'list'">
+        @for (listing of displayedListings(); track listing.id) {
+          <app-listing-card
+            [listing]="listing"
+            [viewMode]="viewMode()"
+            [isFavorite]="isFavorite(listing.id)"
+            [inCart]="isInCart(listing.id)"
+            (toggleFavorite)="toggleFavorite($event)"
+            (quickView)="openQuickView($event)"
+            (addToCart)="addToCart($event)"
+          />
+        }
+      </div>
+    }
+
+    @if (totalPages() > 1) {
+      <nav class="pagination" aria-label="Pagination des annonces">
+        <button
+          class="btn btn-secondary"
+          type="button"
+          (click)="previousPage()"
+          [disabled]="page() === 0"
+        >
+          ← Précédent
+        </button>
+        <span>Page {{ page() + 1 }} sur {{ totalPages() }}</span>
+        <button
+          class="btn btn-secondary"
+          type="button"
+          (click)="nextPage()"
+          [disabled]="page() + 1 >= totalPages()"
+        >
+          Suivant →
+        </button>
+      </nav>
+    }
+  </div>
+</section>
+
+@if (quickViewListing(); as qv) {
+  <div class="mc-modal-backdrop" (click)="quickViewListing.set(null)">
+    <div class="mc-modal qv-modal" (click)="$event.stopPropagation()" role="dialog" aria-modal="true">
+      <div class="mc-modal-head">
+        <div>
+          <strong>{{ qv.title }}</strong>
+          <small>{{ categoryLabels[qv.category] }} · {{ conditionLabels[qv.condition] }}</small>
+        </div>
+        <button type="button" class="mc-modal-close" (click)="quickViewListing.set(null)">×</button>
+      </div>
+      <div class="mc-modal-body qv-body">
+        <div class="qv-badges">
+          <app-status-badge [status]="qv.status" />
+          <span class="qv-city">{{ qv.city }}</span>
+          <span class="qv-price">{{ qv.price | number: '1.0-0' }} TND</span>
+        </div>
+        <p class="qv-desc">{{ qv.description }}</p>
+        <dl class="qv-specs">
+          <div><dt>Marque</dt><dd>{{ qv.brand || 'Non précisée' }}</dd></div>
+          <div><dt>Compatibilité</dt><dd>{{ qv.compatibleModels || 'Universel / À vérifier' }}</dd></div>
+          <div><dt>Stock</dt><dd>{{ qv.quantity }} disponible(s)</dd></div>
+          <div><dt>Vendeur</dt><dd>{{ qv.sellerId }}</dd></div>
+        </dl>
+        <div class="qv-actions">
+          <button type="button" class="btn btn-secondary" (click)="addToCart(qv); quickViewListing.set(null); cartOpen.set(true)">
+            Ajouter au panier
+          </button>
+          <a class="btn btn-primary" [routerLink]="['/marketplace', qv.id]" (click)="quickViewListing.set(null)">
+            Commander / Fiche complète →
+          </a>
+        </div>
+      </div>
+    </div>
+  </div>
+}
+
+@if (cartOpen()) {
+  <div class="cart-backdrop" (click)="cartOpen.set(false)">
+    <aside class="cart-drawer" (click)="$event.stopPropagation()" aria-label="Panier de pièces">
+      <div class="cart-head">
+        <div>
+          <strong>Mon Panier ({{ cartCount() }})</strong>
+          <small>Sélection rapide de pièces</small>
+        </div>
+        <button type="button" class="mc-modal-close" (click)="cartOpen.set(false)">×</button>
+      </div>
+
+      <div class="cart-body">
+        @if (cart().length === 0) {
+          <div class="cart-empty">
+            <p>Votre panier est vide.</p>
+            <small>Ajoutez des pièces depuis le catalogue pour préparer votre commande.</small>
+          </div>
+        } @else {
+          @for (item of cart(); track item.listing.id) {
+            <div class="cart-item">
+              <div class="ci-info">
+                <strong>{{ item.listing.title }}</strong>
+                <small>{{ item.listing.city }} · {{ item.listing.price | number: '1.0-0' }} TND</small>
+              </div>
+              <div class="ci-controls">
+                <button type="button" (click)="updateCartQty(item.listing.id, -1)">−</button>
+                <span>{{ item.quantity }}</span>
+                <button type="button" (click)="updateCartQty(item.listing.id, 1)">+</button>
+                <a class="ci-link" [routerLink]="['/marketplace', item.listing.id]" (click)="cartOpen.set(false)">
+                  Commander →
+                </a>
+              </div>
+            </div>
+          }
+        }
+      </div>
+
+      @if (cart().length > 0) {
+        <div class="cart-foot">
+          <div class="cart-total">
+            <span>Total estimé</span>
+            <strong>{{ cartTotal() | number: '1.0-0' }} TND</strong>
+          </div>
+          <a class="btn btn-primary" [routerLink]="['/marketplace', cart()[0].listing.id]" (click)="cartOpen.set(false)">
+            Finaliser la première commande →
+          </a>
+        </div>
+      }
+    </aside>
+  </div>
+}

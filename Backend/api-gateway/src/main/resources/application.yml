@@ -9,7 +9,19 @@ spring:
     gateway:
       server:
         webflux:
+          discovery:
+            locator:
+              enabled: true
+              lower-case-service-id: true
+          default-filters:
+            - DedupeResponseHeader=Access-Control-Allow-Credentials Access-Control-Allow-Origin, RETAIN_FIRST
           routes:
+            # Review & Rating service (MS5): reviews, ratings, replies, moderation
+            - id: mecanico-review-service
+              uri: lb://mecanico-review-service
+              predicates:
+                - Path=/api/reviews/**,/api/internal/requests/**
+
             # Users service: auth, profiles, addresses, admin user management, internal lookup
             - id: mecanico-user-service
               uri: lb://mecanico-user-service
@@ -22,6 +34,99 @@ spring:
               predicates:
                 - Path=/api/admin/scan,/api/catalog/**,/api/vehicles/**,/api/dashboard/**,/api/notifications/**,/api/me/**
 
+            # Marketplace service: listings and orders
+            - id: marketplace-service
+              uri: lb://marketplace-service
+              predicates:
+                - Path=/api/v1/listings/**,/api/v1/orders/**
+
+            # Dispatch & Live Tracking service: providers and service requests
+            - id: dispatch-service
+              uri: lb://dispatch-service
+              predicates:
+                - Path=/api/v1/providers/**,/api/v1/service-requests/**
+
+            # Billing & Payment service: quotes, invoices, PDF receipts, subscriptions, revenue
+            - id: billing-service
+              uri: lb://billing-service
+              predicates:
+                - Path=/billing/**
+
+            - id: billing-service-api
+              uri: lb://billing-service
+              predicates:
+                - Path=/api/billing/**
+              filters:
+                - StripPrefix=1
+
+            # Provider service: garages, towing, EV charging, service offerings, availability slots
+            - id: provider-service
+              uri: lb://provider-service
+              predicates:
+                - Path=/api/providers/**,/api/services/**,/api/availability/**
+
+            # Request service (MS2): vehicle service requests & status history
+            - id: request-service
+              uri: lb://request-service
+              predicates:
+                - Path=/api/requests/**
+
+            - id: user-service-docs
+              uri: lb://mecanico-user-service
+              predicates:
+                - Path=/user-service/v3/api-docs
+              filters:
+                - RewritePath=/user-service/v3/api-docs, /v3/api-docs
+
+            - id: vehicle-passport-service-docs
+              uri: lb://mecanico-vehicle-passport-service
+              predicates:
+                - Path=/vehicle-passport-service/v3/api-docs
+              filters:
+                - RewritePath=/vehicle-passport-service/v3/api-docs, /v3/api-docs
+
+            - id: marketplace-service-docs
+              uri: lb://marketplace-service
+              predicates:
+                - Path=/marketplace-service/v3/api-docs
+              filters:
+                - RewritePath=/marketplace-service/v3/api-docs, /v3/api-docs
+
+            - id: dispatch-service-docs
+              uri: lb://dispatch-service
+              predicates:
+                - Path=/dispatch-service/v3/api-docs
+              filters:
+                - RewritePath=/dispatch-service/v3/api-docs, /v3/api-docs
+
+            - id: billing-service-docs
+              uri: lb://billing-service
+              predicates:
+                - Path=/billing-service/v3/api-docs
+              filters:
+                - RewritePath=/billing-service/v3/api-docs, /v3/api-docs
+
+            - id: provider-service-docs
+              uri: lb://provider-service
+              predicates:
+                - Path=/provider-service/v3/api-docs
+              filters:
+                - RewritePath=/provider-service/v3/api-docs, /v3/api-docs
+
+            - id: request-service-docs
+              uri: lb://request-service
+              predicates:
+                - Path=/request-service/v3/api-docs
+              filters:
+                - RewritePath=/request-service/v3/api-docs, /v3/api-docs
+
+            - id: review-service-docs
+              uri: lb://mecanico-review-service
+              predicates:
+                - Path=/review-service/v3/api-docs
+              filters:
+                - RewritePath=/review-service/v3/api-docs, /v3/api-docs
+
           globalcors:
             add-to-simple-url-handler-mapping: true
             cors-configurations:
@@ -29,8 +134,10 @@ spring:
                 allowedOrigins:
                   - "http://localhost:4200"
                   - "http://localhost:4201"
+                  - "http://localhost:4202"
                   - "http://127.0.0.1:4200"
                   - "http://127.0.0.1:4201"
+                  - "http://127.0.0.1:4202"
                 allowedMethods: "*"
                 allowedHeaders: "*"
                 allowCredentials: true

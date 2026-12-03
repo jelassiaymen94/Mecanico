@@ -1,0 +1,27 @@
+spring:
+  data:
+    mongodb:
+      uri: mongodb://localhost:27017/mecanico_review_test
+      auto-index-creation: false
+  rabbitmq:
+    listener:
+      simple:
+        auto-startup: false
+
+eureka:
+  client:
+    enabled: false
+
+mecanico:
+  events:
+    enabled: false
+  integrations:
+    enabled: false
+  seed:
+    enabled: false
+  security:
+    jwt:
+      secret: test-secret-key-for-mecanico-review-tests-0123456789-abcdef
+
+server:
+  port: 0

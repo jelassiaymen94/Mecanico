@@ -1,0 +1,491 @@
+<section class="reviews-page">
+  <div class="container">
+    <header class="rv-hero">
+      <div class="hero-copy">
+        <h1>Avis &amp; Évaluations</h1>
+        <p>
+          Consultez les retours vérifiés sur nos prestataires, gérez vos avis publiés ou répondez
+          aux évaluations reçues.
+        </p>
+      </div>
+      <div class="hero-kpis">
+        <div class="kpi-box">
+          <strong>{{ providerAverageLabel() }} ★</strong>
+          <span>Note prestataire #{{ selectedProviderId() }}</span>
+        </div>
+        <div class="kpi-box">
+          <strong>{{ myTotalElements() }}</strong>
+          <span>Mes avis</span>
+        </div>
+        <div class="kpi-box">
+          <strong>{{ eligible().length }}</strong>
+          <span>À évaluer</span>
+        </div>
+        <button type="button" class="btn btn-primary" (click)="selectTab('new')">
+          + Laisser un avis
+        </button>
+      </div>
+    </header>
+
+    @if (!auth.token()) {
+      <div class="card empty-box">
+        <strong>Connexion requise</strong>
+        <p>
+          Connectez-vous via l'icône de profil en haut à droite pour consulter, publier ou gérer les
+          avis.
+        </p>
+      </div>
+    } @else {
+      @if (statusMessage()) {
+        <div class="alert-ok">{{ statusMessage() }}</div>
+      }
+      @if (errorMessage()) {
+        <div class="alert-err">{{ errorMessage() }}</div>
+      }
+
+      <div class="rv-tabs" role="tablist" aria-label="Sections avis">
+        <button
+          type="button"
+          class="rv-tab"
+          [class.active]="activeTab() === 'provider'"
+          (click)="selectTab('provider')"
+        >
+          Avis prestataires
+        </button>
+        <button
+          type="button"
+          class="rv-tab"
+          [class.active]="activeTab() === 'mine'"
+          (click)="selectTab('mine')"
+        >
+          Mes avis ({{ myTotalElements() }})
+        </button>
+        <button
+          type="button"
+          class="rv-tab"
+          [class.active]="activeTab() === 'new'"
+          (click)="selectTab('new')"
+        >
+          Laisser un avis ({{ eligible().length }})
+        </button>
+        <button
+          type="button"
+          class="rv-tab"
+          [class.active]="activeTab() === 'inbox'"
+          (click)="selectTab('inbox')"
+        >
+          Boîte prestataire
+        </button>
+      </div>
+
+      <!-- TAB 1: PROVIDER REVIEWS -->
+      @if (activeTab() === 'provider') {
+        <div class="filter-bar card">
+          <label class="filter-label" for="provider-select">Prestataire :</label>
+          <select
+            id="provider-select"
+            [ngModel]="selectedProviderId()"
+            (ngModelChange)="selectedProviderId.set(+$event); loadProviderReviews(0)"
+          >
+            @for (pid of [1, 2, 3, 4, 5, 6]; track pid) {
+              <option [value]="pid">Prestataire #{{ pid }}</option>
+            }
+          </select>
+          @if (providerRating(); as pr) {
+            <div class="rating-summary">
+              <span class="stars-row">
+                @for (s of starRange; track s) {
+                  <span class="star" [class.filled]="s <= pr.averageStars">★</span>
+                }
+              </span>
+              <strong>{{ pr.averageStars.toFixed(2) }} / 5</strong>
+              <span class="muted">({{ pr.totalReviews }} avis publiés)</span>
+            </div>
+          }
+        </div>
+
+        @if (providerLoading()) {
+          <div class="card empty-box">Chargement des avis du prestataire...</div>
+        } @else if (providerReviews().length === 0) {
+          <div class="card empty-box">
+            <strong>Aucun avis publié</strong>
+            <p>Ce prestataire n'a pas encore reçu d'avis public.</p>
+          </div>
+        } @else {
+          <div class="rv-grid">
+            @for (r of providerReviews(); track r.id) {
+              <article class="rv-card card">
+                <div class="rv-top">
+                  <div>
+                    <span class="rv-source">{{ sourceLabels[r.source] }}</span>
+                    <h3>Demande #{{ r.requestId }}</h3>
+                  </div>
+                  <span class="rv-badge" [attr.data-status]="r.status">
+                    {{ statusLabels[r.status] }}
+                  </span>
+                </div>
+
+                <div class="stars-row" [attr.aria-label]="r.stars + ' étoiles sur 5'">
+                  @for (s of starRange; track s) {
+                    <span class="star" [class.filled]="s <= r.stars">★</span>
+                  }
+                </div>
+
+                <p class="rv-comment">{{ r.comment || 'Aucun commentaire.' }}</p>
+
+                @if (r.reply) {
+                  <div class="rv-reply">
+                    <div class="rv-reply-head">
+                      <strong>Réponse du prestataire</strong>
+                      <small>{{ r.reply.repliedAt | date: 'dd MMM yyyy' }}</small>
+                    </div>
+                    <p>{{ r.reply.message }}</p>
+                  </div>
+                }
+
+                <div class="rv-foot">
+                  <small>Client #{{ r.customerId }} · {{ r.createdAt | date: 'dd MMM yyyy' }}</small>
+                  @if (r.status === 'PUBLISHED') {
+                    <button
+                      type="button"
+                      class="btn btn-ghost btn-sm"
+                      [disabled]="flaggingId() === r.id"
+                      (click)="flagReview(r)"
+                    >
+                      Signaler
+                    </button>
+                  }
+                </div>
+              </article>
+            }
+          </div>
+
+          @if (providerTotalPages() > 1) {
+            <div class="rv-pagination">
+              <button
+                type="button"
+                class="btn btn-secondary btn-sm"
+                [disabled]="providerPage() === 0"
+                (click)="loadProviderReviews(providerPage() - 1)"
+              >
+                Précédent
+              </button>
+              <span>Page {{ providerPage() + 1 }} / {{ providerTotalPages() }}</span>
+              <button
+                type="button"
+                class="btn btn-secondary btn-sm"
+                [disabled]="providerPage() + 1 >= providerTotalPages()"
+                (click)="loadProviderReviews(providerPage() + 1)"
+              >
+                Suivant
+              </button>
+            </div>
+          }
+        }
+      }
+
+      <!-- TAB 2: MY REVIEWS -->
+      @if (activeTab() === 'mine') {
+        @if (myLoading()) {
+          <div class="card empty-box">Chargement de vos avis...</div>
+        } @else if (myReviews().length === 0) {
+          <div class="card empty-box">
+            <strong>Vous n'avez pas encore publié d'avis</strong>
+            <p>Évaluez une demande terminée pour aider la communauté.</p>
+          </div>
+        } @else {
+          <div class="rv-grid">
+            @for (r of myReviews(); track r.id) {
+              <article class="rv-card card">
+                <div class="rv-top">
+                  <div>
+                    <span class="rv-source">Prestataire #{{ r.providerId }}</span>
+                    <h3>Demande #{{ r.requestId }}</h3>
+                  </div>
+                  <span class="rv-badge" [attr.data-status]="r.status">
+                    {{ statusLabels[r.status] }}
+                  </span>
+                </div>
+
+                @if (editingReviewId() === r.id) {
+                  <div class="rv-edit-box">
+                    <label>Note :</label>
+                    <div class="star-picker">
+                      @for (s of starRange; track s) {
+                        <button
+                          type="button"
+                          class="star-pick-btn"
+                          [class.filled]="s <= editStars"
+                          (click)="editStars = s"
+                        >
+                          ★
+                        </button>
+                      }
+                    </div>
+                    <label>Commentaire :</label>
+                    <textarea
+                      rows="3"
+                      maxlength="1000"
+                      [(ngModel)]="editComment"
+                      placeholder="Votre commentaire..."
+                    ></textarea>
+                    <div class="rv-edit-actions">
+                      <button
+                        type="button"
+                        class="btn btn-primary btn-sm"
+                        [disabled]="savingEdit()"
+                        (click)="saveEdit(r)"
+                      >
+                        Enregistrer
+                      </button>
+                      <button
+                        type="button"
+                        class="btn btn-secondary btn-sm"
+                        (click)="cancelEdit()"
+                      >
+                        Annuler
+                      </button>
+                    </div>
+                  </div>
+                } @else {
+                  <div class="stars-row">
+                    @for (s of starRange; track s) {
+                      <span class="star" [class.filled]="s <= r.stars">★</span>
+                    }
+                  </div>
+                  <p class="rv-comment">{{ r.comment || 'Aucun commentaire.' }}</p>
+                }
+
+                @if (r.moderationComment) {
+                  <p class="rv-mod-note">
+                    <strong>Décision modération :</strong> {{ r.moderationComment }}
+                  </p>
+                }
+
+                @if (r.reply) {
+                  <div class="rv-reply">
+                    <div class="rv-reply-head">
+                      <strong>Réponse du prestataire</strong>
+                      <small>{{ r.reply.repliedAt | date: 'dd MMM yyyy' }}</small>
+                    </div>
+                    <p>{{ r.reply.message }}</p>
+                  </div>
+                }
+
+                <div class="rv-foot">
+                  <small>{{ r.createdAt | date: 'dd MMM yyyy' }}</small>
+                  <div class="rv-foot-actions">
+                    @if (isEditable(r) && editingReviewId() !== r.id) {
+                      <button type="button" class="btn btn-ghost btn-sm" (click)="startEdit(r)">
+                        Modifier
+                      </button>
+                    }
+                    @if (r.status !== 'REMOVED') {
+                      <button
+                        type="button"
+                        class="btn btn-danger-ghost btn-sm"
+                        [disabled]="deletingId() === r.id"
+                        (click)="deleteMyReview(r)"
+                      >
+                        Retirer
+                      </button>
+                    }
+                  </div>
+                </div>
+              </article>
+            }
+          </div>
+
+          @if (myTotalPages() > 1) {
+            <div class="rv-pagination">
+              <button
+                type="button"
+                class="btn btn-secondary btn-sm"
+                [disabled]="myPage() === 0"
+                (click)="loadMyReviews(myPage() - 1)"
+              >
+                Précédent
+              </button>
+              <span>Page {{ myPage() + 1 }} / {{ myTotalPages() }}</span>
+              <button
+                type="button"
+                class="btn btn-secondary btn-sm"
+                [disabled]="myPage() + 1 >= myTotalPages()"
+                (click)="loadMyReviews(myPage() + 1)"
+              >
+                Suivant
+              </button>
+            </div>
+          }
+        }
+      }
+
+      <!-- TAB 3: LEAVE A REVIEW -->
+      @if (activeTab() === 'new') {
+        @if (eligibleLoading()) {
+          <div class="card empty-box">Vérification des demandes éligibles...</div>
+        } @else if (eligible().length === 0) {
+          <div class="card empty-box">
+            <strong>Aucune demande à évaluer</strong>
+            <p>
+              Vous n'avez actuellement aucune intervention terminée en attente d'avis pour ce compte.
+            </p>
+          </div>
+        } @else {
+          <div class="card rv-form-card">
+            <h2>Publier un avis vérifié</h2>
+            <p class="muted">
+              Sélectionnez une demande terminée, attribuez une note de 1 à 5 étoiles et partagez
+              votre retour.
+            </p>
+
+            <div class="form-field">
+              <label for="eligible-req">Demande terminée</label>
+              <select id="eligible-req" [(ngModel)]="newRequestId">
+                @for (item of eligible(); track item.requestId) {
+                  <option [ngValue]="item.requestId">
+                    Demande #{{ item.requestId }} · Prestataire #{{ item.providerId }} ({{
+                      item.completedAt | date: 'dd MMM yyyy'
+                    }})
+                  </option>
+                }
+              </select>
+            </div>
+
+            <div class="form-field">
+              <label>Note globale</label>
+              <div class="star-picker">
+                @for (s of starRange; track s) {
+                  <button
+                    type="button"
+                    class="star-pick-btn"
+                    [class.filled]="s <= newStars"
+                    (click)="newStars = s"
+                  >
+                    ★
+                  </button>
+                }
+                <span class="muted ms-2">{{ newStars }} / 5</span>
+              </div>
+            </div>
+
+            <div class="form-field">
+              <label for="new-comment">Commentaire (optionnel)</label>
+              <textarea
+                id="new-comment"
+                rows="4"
+                maxlength="1000"
+                [(ngModel)]="newComment"
+                placeholder="Décrivez la qualité de l'intervention, la ponctualité, les tarifs..."
+              ></textarea>
+            </div>
+
+            <div class="form-actions">
+              <button
+                type="button"
+                class="btn btn-primary"
+                [disabled]="submittingNew() || !newRequestId"
+                (click)="submitNewReview()"
+              >
+                {{ submittingNew() ? 'Publication...' : 'Publier mon avis' }}
+              </button>
+            </div>
+          </div>
+        }
+      }
+
+      <!-- TAB 4: PROVIDER INBOX -->
+      @if (activeTab() === 'inbox') {
+        <div class="filter-bar card">
+          <div class="rating-summary">
+            <strong>Ma note prestataire : {{ inboxAverageLabel() }} / 5</strong>
+            @if (inboxRating(); as ir) {
+              <span class="muted">({{ ir.totalReviews }} avis publiés)</span>
+            }
+          </div>
+          <button type="button" class="btn btn-secondary btn-sm" (click)="loadInbox(0)">
+            Actualiser
+          </button>
+        </div>
+
+        @if (inboxLoading()) {
+          <div class="card empty-box">Chargement des avis reçus...</div>
+        } @else if (inboxReviews().length === 0) {
+          <div class="card empty-box">
+            <strong>Aucun avis reçu</strong>
+            <p>Les avis clients concernant votre compte prestataire apparaîtront ici.</p>
+          </div>
+        } @else {
+          <div class="rv-grid">
+            @for (r of inboxReviews(); track r.id) {
+              <article class="rv-card card">
+                <div class="rv-top">
+                  <div>
+                    <span class="rv-source">Client #{{ r.customerId }}</span>
+                    <h3>Demande #{{ r.requestId }}</h3>
+                  </div>
+                  <span class="rv-badge" [attr.data-status]="r.status">
+                    {{ statusLabels[r.status] }}
+                  </span>
+                </div>
+
+                <div class="stars-row">
+                  @for (s of starRange; track s) {
+                    <span class="star" [class.filled]="s <= r.stars">★</span>
+                  }
+                </div>
+
+                <p class="rv-comment">{{ r.comment || 'Aucun commentaire.' }}</p>
+
+                @if (replyingId() === r.id) {
+                  <div class="rv-edit-box">
+                    <textarea
+                      rows="3"
+                      maxlength="1000"
+                      [(ngModel)]="replyDraft"
+                      placeholder="Votre réponse publique au client..."
+                    ></textarea>
+                    <div class="rv-edit-actions">
+                      <button
+                        type="button"
+                        class="btn btn-primary btn-sm"
+                        [disabled]="savingReplyId() === r.id"
+                        (click)="saveReply(r)"
+                      >
+                        {{ r.reply ? 'Mettre à jour' : 'Publier la réponse' }}
+                      </button>
+                      <button
+                        type="button"
+                        class="btn btn-secondary btn-sm"
+                        (click)="cancelReply()"
+                      >
+                        Annuler
+                      </button>
+                    </div>
+                  </div>
+                } @else if (r.reply) {
+                  <div class="rv-reply">
+                    <div class="rv-reply-head">
+                      <strong>Votre réponse</strong>
+                      <small>{{ r.reply.repliedAt | date: 'dd MMM yyyy' }}</small>
+                    </div>
+                    <p>{{ r.reply.message }}</p>
+                  </div>
+                }
+
+                <div class="rv-foot">
+                  <small>{{ r.createdAt | date: 'dd MMM yyyy' }}</small>
+                  @if (replyingId() !== r.id) {
+                    <button type="button" class="btn btn-ghost btn-sm" (click)="openReply(r)">
+                      {{ r.reply ? 'Modifier la réponse' : 'Répondre' }}
+                    </button>
+                  }
+                </div>
+              </article>
+            }
+          </div>
+        }
+      }
+    }
+  </div>
+</section>

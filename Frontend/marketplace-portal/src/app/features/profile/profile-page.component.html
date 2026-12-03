@@ -1,0 +1,167 @@
+<section class="profile-page">
+  <div class="container">
+    @if (!auth.user()) {
+      <div class="auth-gate card">
+        <div class="gate-head">
+          <span class="gate-kicker">Espace Personnel Mecanico</span>
+          <h1>Connectez-vous à votre profil</h1>
+          <p>Accédez à vos informations, vos adresses, vos véhicules et vos commandes.</p>
+        </div>
+
+        @if (errorMessage()) {
+          <div class="alert-err">{{ errorMessage() }}</div>
+        }
+
+        <form class="gate-form" (ngSubmit)="submitLogin()">
+          <div class="field">
+            <label for="pEmail">Email</label>
+            <input id="pEmail" type="email" [(ngModel)]="loginEmail" name="loginEmail" placeholder="vous@mecanico.tn" />
+          </div>
+          <div class="field">
+            <label for="pPass">Mot de passe</label>
+            <input id="pPass" type="password" [(ngModel)]="loginPassword" name="loginPassword" placeholder="••••••••" />
+          </div>
+          <button type="submit" class="btn btn-primary" [disabled]="loading()">Se connecter</button>
+        </form>
+
+        <div class="quick-demo">
+          <span class="quick-title">Connexion rapide (comptes base de données)</span>
+          <div class="quick-grid">
+            @for (acc of auth.dbDemoProfiles; track acc.email) {
+              <button type="button" class="quick-btn" (click)="quickSignIn(acc.email)">
+                <span class="q-avatar">{{ acc.initials }}</span>
+                <span>
+                  <strong>{{ acc.name }}</strong>
+                  <small>{{ acc.role }}</small>
+                </span>
+              </button>
+            }
+          </div>
+        </div>
+      </div>
+    } @else {
+      <div class="profile-banner">
+        <div class="banner-left">
+          <div class="banner-avatar">{{ auth.activeInitials() }}</div>
+          <div>
+            <span class="banner-role">{{ auth.user()?.role }}</span>
+            <h1>{{ auth.user()?.fullName }}</h1>
+            <p>{{ auth.user()?.email }}</p>
+          </div>
+        </div>
+        <div class="banner-actions">
+          <a class="btn btn-secondary" routerLink="/garage">Mon garage</a>
+          <a class="btn btn-secondary" routerLink="/marketplace">Marketplace</a>
+          <a class="btn btn-secondary" routerLink="/dispatch">Dépannage</a>
+          @if (auth.isAdmin()) {
+            <a class="btn btn-primary" href="http://localhost:4200/dashboard">Admin Dashboard</a>
+          }
+          <button type="button" class="btn btn-danger" (click)="auth.logoutToHome()">Déconnexion</button>
+        </div>
+      </div>
+
+      @if (statusMessage()) {
+        <div class="alert-ok">{{ statusMessage() }}</div>
+      }
+      @if (errorMessage()) {
+        <div class="alert-err">{{ errorMessage() }}</div>
+      }
+
+      <div class="profile-grid">
+        <div class="profile-main">
+          <div class="card panel">
+            <h2>Informations personnelles</h2>
+            <form class="form-grid" (ngSubmit)="saveProfile()">
+              <div class="field">
+                <label for="fn">Prénom</label>
+                <input id="fn" [(ngModel)]="firstName" name="firstName" required />
+              </div>
+              <div class="field">
+                <label for="ln">Nom</label>
+                <input id="ln" [(ngModel)]="lastName" name="lastName" required />
+              </div>
+              <div class="field">
+                <label for="ph">Téléphone</label>
+                <input id="ph" [(ngModel)]="phone" name="phone" placeholder="+216 ..." />
+              </div>
+              <div class="field">
+                <label for="co">Entreprise</label>
+                <input id="co" [(ngModel)]="companyName" name="companyName" />
+              </div>
+              <div class="field field-full">
+                <label for="bio">Bio</label>
+                <textarea id="bio" rows="3" [(ngModel)]="bio" name="bio"></textarea>
+              </div>
+              <div class="field-full form-actions">
+                <button type="submit" class="btn btn-primary" [disabled]="savingProfile()">
+                  Enregistrer
+                </button>
+              </div>
+            </form>
+          </div>
+
+          <div class="card panel">
+            <h2>Mot de passe &amp; sécurité</h2>
+            <form class="form-grid" (ngSubmit)="changePassword()">
+              <div class="field">
+                <label for="cp">Mot de passe actuel</label>
+                <input id="cp" type="password" [(ngModel)]="currentPassword" name="currentPassword" />
+              </div>
+              <div class="field">
+                <label for="np">Nouveau mot de passe</label>
+                <input id="np" type="password" [(ngModel)]="newPassword" name="newPassword" />
+              </div>
+              <div class="field-full form-actions">
+                <button type="submit" class="btn btn-secondary" [disabled]="savingPassword()">
+                  Mettre à jour le mot de passe
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+
+        <aside class="profile-side">
+          <div class="card panel">
+            <h2>Mes adresses ({{ addresses().length }})</h2>
+            @if (addresses().length === 0) {
+              <p class="muted-note">Aucune adresse enregistrée.</p>
+            } @else {
+              <div class="addr-list">
+                @for (addr of addresses(); track addr.id) {
+                  <div class="addr-item">
+                    <div>
+                      <strong>
+                        {{ addr.label }}
+                        @if (addr.defaultAddress) {
+                          <span class="def-tag">Défaut</span>
+                        }
+                      </strong>
+                      <span>{{ addr.street }}, {{ addr.city }} {{ addr.postalCode }}</span>
+                    </div>
+                    <button type="button" class="del-btn" (click)="deleteAddress(addr.id)" title="Supprimer">
+                      ×
+                    </button>
+                  </div>
+                }
+              </div>
+            }
+
+            <form class="addr-form" (ngSubmit)="addAddress()">
+              <h3>Ajouter une adresse</h3>
+              <div class="addr-inputs">
+                <select [(ngModel)]="addrLabel" name="addrLabel">
+                  <option value="HOME">HOME</option>
+                  <option value="WORK">WORK</option>
+                  <option value="GARAGE">GARAGE</option>
+                </select>
+                <input [(ngModel)]="addrCity" name="addrCity" placeholder="Ville" />
+              </div>
+              <input [(ngModel)]="addrStreet" name="addrStreet" placeholder="Rue / Avenue" />
+              <button type="submit" class="btn btn-primary" [disabled]="addingAddress()">Ajouter</button>
+            </form>
+          </div>
+        </aside>
+      </div>
+    }
+  </div>
+</section>

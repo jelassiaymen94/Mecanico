@@ -29,7 +29,7 @@ mecanico:
       # Must be the same secret as mecanico-user-service.
       secret: ${JWT_SECRET:mecanico-dev-secret-key-change-me-please-0123456789-abcdef}
   cors:
-    allowed-origins: ${CORS_ORIGINS:http://localhost:4200,http://localhost:4201,http://127.0.0.1:4200,http://127.0.0.1:4201}
+    allowed-origins: ${CORS_ORIGINS:http://localhost:4200,http://localhost:4201,http://localhost:4202,http://127.0.0.1:4200,http://127.0.0.1:4201,http://127.0.0.1:4202}
   scheduler:
     enabled: ${SCHEDULER_ENABLED:true}
     document-scan-cron: ${DOCUMENT_SCAN_CRON:0 0 8 * * *}

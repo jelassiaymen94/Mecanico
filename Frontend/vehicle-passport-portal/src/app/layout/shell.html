@@ -1,0 +1,216 @@
+<div class="app-shell" [class.sidebar-open]="mobileOpen()">
+  <aside class="sidebar">
+    <div class="sidebar-brand">
+      <span class="brand-mark"><i class="bi bi-car-front-fill"></i></span>
+      <span>
+        <strong>Mecanico</strong>
+        <small>Vehicle Passport</small>
+      </span>
+    </div>
+
+    <nav class="sidebar-nav">
+      <span class="nav-caption">Garage</span>
+      @for (item of navItems; track item.path) {
+        <a
+          class="nav-link-app"
+          [routerLink]="item.path"
+          routerLinkActive="active"
+          (click)="closeSidebar()"
+        >
+          <i class="bi" [class]="'bi ' + item.icon"></i>
+          <span>{{ item.label }}</span>
+        </a>
+      }
+
+      <div class="sidebar-cta">
+        <span class="cta-icon"><i class="bi bi-plus-circle"></i></span>
+        <div>
+          <strong>New vehicle</strong>
+          <small>Add a passport in a minute</small>
+        </div>
+        <a routerLink="/vehicles/new" class="cta-link" (click)="closeSidebar()" aria-label="Register a vehicle">
+          <i class="bi bi-arrow-right"></i>
+        </a>
+      </div>
+      <span class="nav-caption">Mecanico Hub</span>
+      <a class="nav-link-app" href="http://localhost:4202">
+        <i class="bi bi-grid-1x2"></i>
+        <span>Platform Home</span>
+      </a>
+      <a class="nav-link-app" href="http://localhost:4200">
+        <i class="bi bi-people"></i>
+        <span>Users &amp; Access</span>
+      </a>
+      <a class="nav-link-app" href="http://localhost:4202/marketplace">
+        <i class="bi bi-shop"></i>
+        <span>Marketplace</span>
+      </a>
+      <a class="nav-link-app" href="http://localhost:4202/dispatch">
+        <i class="bi bi-geo-alt"></i>
+        <span>Live Dispatch</span>
+      </a>
+    </nav>
+
+    <div class="sidebar-foot">
+      <a class="portal-link" [href]="usersPortalUrl" target="_blank" rel="noopener">
+        <i class="bi bi-people"></i>
+        <span>
+          <strong>Users &amp; access portal</strong>
+          <small>profiles, roles, addresses</small>
+        </span>
+        <i class="bi bi-box-arrow-up-right arrow"></i>
+      </a>
+      <div class="sidebar-user">
+        <span class="avatar">
+          @if (auth.user()?.avatarUrl) {
+            <img [src]="auth.user()?.avatarUrl" [alt]="auth.user()?.fullName" />
+          } @else {
+            {{ auth.initials() }}
+          }
+        </span>
+        <div class="sidebar-user-text">
+          <strong>{{ auth.user()?.fullName }}</strong>
+          <small>{{ roleLabel() }}</small>
+        </div>
+        <button type="button" class="logout-btn" title="Sign out" (click)="logout()">
+          <i class="bi bi-box-arrow-right"></i>
+        </button>
+      </div>
+    </div>
+  </aside>
+
+  <div class="sidebar-backdrop" (click)="closeSidebar()"></div>
+
+  <div class="app-main">
+    <header class="topbar">
+      <button type="button" class="hamburger" (click)="toggleSidebar()" aria-label="Toggle navigation">
+        <i class="bi bi-list"></i>
+      </button>
+      <div class="topbar-title">
+        <h2>{{ pageTitle() }}</h2>
+        <span>{{ auth.user()?.fullName }} · {{ roleLabel() }}</span>
+      </div>
+      <div class="topbar-actions">
+        <a routerLink="/vehicles/new" class="btn btn-brand btn-sm d-none d-sm-inline-flex">
+          <i class="bi bi-plus-lg me-1"></i> New vehicle
+        </a>
+        <a routerLink="/notifications" class="topbar-icon" title="Notifications">
+          <i class="bi bi-bell"></i>
+        </a>
+        <div class="profile-menu-wrap" (click)="$event.stopPropagation()">
+          <button
+            type="button"
+            class="topbar-avatar-btn"
+            title="Account menu"
+            (click)="toggleProfileMenu($event)"
+            [attr.aria-expanded]="profileMenuOpen()"
+          >
+            <span class="avatar">
+              @if (auth.user()?.avatarUrl) {
+                <img [src]="auth.user()?.avatarUrl" [alt]="auth.user()?.fullName" />
+              } @else {
+                {{ auth.initials() }}
+              }
+            </span>
+            <i class="bi bi-chevron-down chevron-icon"></i>
+          </button>
+
+          @if (profileMenuOpen()) {
+            <div class="profile-dropdown" role="menu">
+              <div class="dropdown-head">
+                <strong>{{ auth.user()?.fullName }}</strong>
+                <small>{{ auth.user()?.email }}</small>
+                <span class="role-pill">{{ roleLabel() }}</span>
+              </div>
+
+              <div class="dropdown-items">
+                <a class="dropdown-item-app" [href]="usersPortalUrl + '/profile'" (click)="closeProfileMenu()">
+                  <i class="bi bi-person-badge"></i>
+                  <span>My profile &amp; stuff</span>
+                </a>
+                <a class="dropdown-item-app" [href]="usersPortalUrl + '/addresses'" (click)="closeProfileMenu()">
+                  <i class="bi bi-geo-alt"></i>
+                  <span>Addresses &amp; settings</span>
+                </a>
+                <a class="dropdown-item-app" href="http://localhost:4202" (click)="closeProfileMenu()">
+                  <i class="bi bi-grid-1x2"></i>
+                  <span>Mecanico Hub</span>
+                </a>
+                @if (auth.user()?.role === 'ADMIN') {
+                  <div class="dropdown-divider"></div>
+                  <a
+                    class="dropdown-item-app dropdown-item-app--admin"
+                    [href]="usersPortalUrl + '/admin/users'"
+                    (click)="closeProfileMenu()"
+                  >
+                    <i class="bi bi-speedometer2"></i>
+                    <span>Admin Dashboard</span>
+                    <span class="admin-tag">Admin</span>
+                  </a>
+                }
+              </div>
+
+              <div class="dropdown-foot">
+                <button type="button" class="dropdown-switch" (click)="openAccountModal()">
+                  <i class="bi bi-arrow-left-right"></i>
+                  <span>Change account / Logout</span>
+                </button>
+              </div>
+            </div>
+          }
+        </div>
+      </div>
+    </header>
+
+    <main class="page-content">
+      <router-outlet />
+    </main>
+  </div>
+</div>
+
+@if (accountModalOpen()) {
+  <div class="mc-modal-backdrop" (click)="closeAccountModal()">
+    <div class="mc-modal" (click)="$event.stopPropagation()" role="dialog" aria-modal="true" aria-label="Switch account or sign out">
+      <div class="mc-modal-head">
+        <div>
+          <strong>Switch account or sign out</strong>
+          <small>Choose a signed-in Mecanico profile or add another account.</small>
+        </div>
+        <button type="button" class="mc-modal-close" (click)="closeAccountModal()" aria-label="Close">×</button>
+      </div>
+
+      <div class="mc-modal-body">
+        <div class="mc-accounts-list">
+          @for (acc of auth.savedAccounts(); track acc.user.email) {
+            <button
+              type="button"
+              class="mc-account-row"
+              [class.active]="acc.user.email === auth.user()?.email"
+              (click)="switchToAccount(acc.user.email)"
+            >
+              <span class="avatar">
+                {{ acc.user.fullName.charAt(0) || 'M' }}
+              </span>
+              <span class="mc-account-info">
+                <strong>{{ acc.user.fullName }}</strong>
+                <small>{{ acc.user.email }} · {{ acc.user.role }}</small>
+              </span>
+              @if (acc.user.email === auth.user()?.email) {
+                <span class="mc-active-pill">Active</span>
+              }
+            </button>
+          }
+        </div>
+      </div>
+
+      <div class="mc-modal-foot">
+        <button type="button" class="btn btn-soft btn-sm" (click)="addAnotherAccount()">
+          <i class="bi bi-person-plus me-1"></i> Change / Add account
+        </button>
+        <button type="button" class="btn btn-danger btn-sm" (click)="logout()">
+          <i class="bi bi-box-arrow-right me-1"></i> Sign out &amp; Home
+        </button>
+      </div>
+    </div>
+  </div>
+}

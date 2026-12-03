@@ -1,0 +1,683 @@
+.garage-page {
+  padding: 1.75rem 0 4rem;
+}
+
+.garage-auth-gate {
+  overflow: hidden;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  padding: 0;
+  border-radius: var(--radius-lg);
+}
+
+.gate-visual {
+  position: relative;
+  min-height: 400px;
+  display: flex;
+  align-items: flex-end;
+  padding: 2rem;
+  color: #fff;
+  background: #141414;
+}
+
+.gate-visual img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.gate-scrim {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(16, 16, 18, 0.25) 0%, rgba(16, 16, 18, 0.9) 100%);
+}
+
+.gate-visual-copy {
+  position: relative;
+  z-index: 1;
+}
+
+.gate-visual-copy h1 {
+  font-family: var(--font-display);
+  font-size: 2.3rem;
+  line-height: 1.02;
+  margin-bottom: 0.5rem;
+}
+
+.gate-visual-copy p {
+  color: rgba(255, 255, 255, 0.78);
+  font-size: 0.94rem;
+}
+
+.gate-body {
+  padding: 2rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.gate-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
+.quick-title {
+  display: block;
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--ink-muted);
+  margin-bottom: 0.6rem;
+}
+
+.quick-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.55rem;
+}
+
+.quick-btn {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.55rem 0.7rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.2s, transform 0.2s;
+}
+
+.quick-btn:hover {
+  border-color: var(--primary);
+  transform: translateY(-1px);
+}
+
+.q-avatar {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: var(--primary);
+  color: #fff;
+  display: grid;
+  place-items: center;
+  font-weight: 700;
+  font-size: 0.75rem;
+  flex-shrink: 0;
+}
+
+.quick-btn strong {
+  display: block;
+  font-size: 0.8rem;
+}
+
+.quick-btn small {
+  font-size: 0.7rem;
+  color: var(--ink-muted);
+}
+
+/* Garage Hero */
+.garage-hero {
+  position: relative;
+  overflow: hidden;
+  border-radius: var(--radius-lg);
+  background: #141414;
+  color: #fff;
+  padding: 2.25rem 2.4rem;
+  margin-bottom: 1.5rem;
+  animation: mcFadeUp 0.45s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.hero-bg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0.42;
+}
+
+.hero-scrim {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(95deg, rgba(20, 20, 20, 0.95) 0%, rgba(20, 20, 20, 0.65) 100%);
+}
+
+.hero-content {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 2rem;
+  flex-wrap: wrap;
+}
+
+.hero-copy h1 {
+  font-family: var(--font-display);
+  font-size: clamp(2rem, 3.8vw, 3rem);
+  letter-spacing: -0.02em;
+  line-height: 1;
+  margin-bottom: 0.55rem;
+}
+
+.hero-copy p {
+  max-width: 52ch;
+  color: rgba(255, 255, 255, 0.78);
+  font-size: 0.96rem;
+}
+
+.hero-telemetry {
+  display: flex;
+  align-items: center;
+  gap: 1.15rem;
+  flex-wrap: wrap;
+}
+
+.telemetry-stat {
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  padding: 0.65rem 1rem;
+  border-radius: var(--radius-sm);
+  min-width: 110px;
+}
+
+.telemetry-stat.is-alert {
+  border-color: rgba(224, 62, 54, 0.7);
+  background: rgba(224, 62, 54, 0.16);
+}
+
+.telemetry-stat strong {
+  display: block;
+  font-family: var(--font-mono);
+  font-size: 1.35rem;
+  line-height: 1.1;
+}
+
+.telemetry-stat small {
+  font-size: 0.8rem;
+  opacity: 0.75;
+}
+
+.telemetry-stat span {
+  font-size: 0.75rem;
+  color: rgba(255, 255, 255, 0.72);
+}
+
+/* Vehicle Strip */
+.vehicle-strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+  gap: 1rem;
+  margin-bottom: 1.5rem;
+}
+
+.vehicle-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 1.1rem 1.2rem;
+  text-align: left;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.2s, box-shadow 0.22s;
+}
+
+.vehicle-card:hover {
+  transform: translateY(-3px);
+  border-color: rgba(20, 20, 20, 0.35);
+  box-shadow: var(--shadow-md);
+}
+
+.vehicle-card.active {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 2px rgba(224, 62, 54, 0.18), var(--shadow-md);
+}
+
+.vc-top,
+.vc-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.plate-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.2rem 0.55rem;
+  background: #141414;
+  color: #fff;
+  border-radius: 5px;
+  font-family: var(--font-mono);
+  font-size: 0.76rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.score-chip {
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  font-weight: 700;
+  padding: 0.18rem 0.5rem;
+  border-radius: 999px;
+  background: #ecfdf5;
+  color: #065f46;
+}
+
+.score-chip[data-grade='FAIR'],
+.score-chip[data-grade='POOR'] {
+  background: #fef2f2;
+  color: #b91c1c;
+}
+
+.vc-title strong {
+  display: block;
+  font-size: 1.05rem;
+  color: var(--ink);
+}
+
+.vc-title small {
+  color: var(--ink-muted);
+  font-size: 0.82rem;
+}
+
+.km-pill {
+  font-family: var(--font-mono);
+  font-size: 0.82rem;
+  color: var(--ink);
+}
+
+.vc-grade {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--ink-muted);
+}
+
+/* Cockpit Grid */
+.cockpit-grid {
+  display: grid;
+  grid-template-columns: 340px 1fr;
+  gap: 1.25rem;
+  align-items: start;
+}
+
+.cockpit-gauge {
+  padding: 1.4rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1.15rem;
+}
+
+.gauge-header h2 {
+  font-family: var(--font-display);
+  font-size: 1.65rem;
+  margin-top: 0.55rem;
+}
+
+.vin-text {
+  font-family: var(--font-mono);
+  font-size: 0.76rem;
+  color: var(--ink-muted);
+}
+
+.tachometer-wrap {
+  position: relative;
+  display: grid;
+  place-items: center;
+  padding: 0.4rem 0;
+}
+
+.tachometer-svg {
+  width: 220px;
+  height: 140px;
+}
+
+.gauge-track {
+  stroke: #e5e7eb;
+}
+
+.gauge-fill {
+  stroke: var(--primary);
+  transition: stroke-dashoffset 0.9s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.needle-group {
+  transform-origin: 110px 115px;
+  transition: transform 0.9s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.gauge-readout {
+  text-align: center;
+  margin-top: -0.4rem;
+}
+
+.gauge-readout strong {
+  display: block;
+  font-family: var(--font-mono);
+  font-size: 2rem;
+  line-height: 1;
+}
+
+.gauge-readout span {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--primary);
+}
+
+.mileage-updater label {
+  display: block;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--ink-muted);
+  margin-bottom: 0.35rem;
+}
+
+.km-row {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.km-row input {
+  flex: 1;
+  min-width: 0;
+  padding: 0.55rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  font-family: var(--font-mono);
+}
+
+.cockpit-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.55rem;
+}
+
+/* Cockpit Main */
+.cockpit-main {
+  padding: 1.4rem;
+}
+
+.tab-panel {
+  animation: mcFadeUp 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.cockpit-tabs {
+  display: flex;
+  gap: 0.45rem;
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 0.85rem;
+  margin-bottom: 1.25rem;
+  flex-wrap: wrap;
+}
+
+.cockpit-tabs button {
+  border: 1px solid transparent;
+  background: transparent;
+  padding: 0.5rem 0.9rem;
+  border-radius: var(--radius-sm);
+  font-weight: 600;
+  font-size: 0.88rem;
+  color: var(--ink-muted);
+  cursor: pointer;
+  transition: background 0.18s, color 0.18s;
+}
+
+.cockpit-tabs button.active {
+  background: #141414;
+  color: #fff;
+}
+
+.specs-strip {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0.75rem;
+  padding: 0.9rem;
+  background: var(--surface-alt);
+  border-radius: var(--radius-sm);
+  margin-bottom: 1.25rem;
+}
+
+.specs-strip span {
+  display: block;
+  font-size: 0.74rem;
+  color: var(--ink-muted);
+}
+
+.specs-strip strong {
+  font-size: 0.95rem;
+}
+
+.factors-list,
+.reminders-list,
+.notif-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  margin-top: 0.65rem;
+}
+
+.factor-row,
+.reminder-row,
+.notif-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.75rem 0.9rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+
+.factor-row.warn,
+.reminder-row.overdue {
+  border-color: rgba(224, 62, 54, 0.4);
+  background: rgba(224, 62, 54, 0.04);
+}
+
+.factor-row small,
+.reminder-row small,
+.notif-item span {
+  display: block;
+  color: var(--ink-muted);
+  font-size: 0.82rem;
+}
+
+.factor-badge {
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.panel-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+
+.inline-form {
+  background: var(--surface-alt);
+  padding: 1rem;
+  border-radius: var(--radius-md);
+  margin-bottom: 1.15rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.form-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 0.75rem;
+}
+
+.field label {
+  display: block;
+  font-size: 0.78rem;
+  font-weight: 600;
+  margin-bottom: 0.25rem;
+}
+
+.field input,
+.field select {
+  width: 100%;
+  padding: 0.55rem 0.7rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+}
+
+.timeline {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+  border-left: 2px solid var(--border);
+  padding-left: 1.1rem;
+  margin-left: 0.35rem;
+}
+
+.timeline-item {
+  position: relative;
+}
+
+.tl-dot {
+  position: absolute;
+  left: -1.48rem;
+  top: 0.35rem;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--primary);
+}
+
+.tl-top {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.tl-top span,
+.tl-meta {
+  font-size: 0.82rem;
+  color: var(--ink-muted);
+}
+
+.tl-meta {
+  display: flex;
+  gap: 0.85rem;
+  margin-top: 0.25rem;
+}
+
+.docs-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 0.85rem;
+  margin-top: 0.75rem;
+}
+
+.doc-card {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 0.9rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+.doc-card.expired {
+  border-color: #dc2626;
+  background: #fef2f2;
+}
+
+.doc-card.soon {
+  border-color: #d97706;
+  background: #fffbeb;
+}
+
+.doc-top {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.88rem;
+}
+
+.alert-ok {
+  background: #ecfdf5;
+  color: #065f46;
+  border: 1px solid #a7f3d0;
+  padding: 0.75rem 1rem;
+  border-radius: var(--radius-sm);
+  margin-bottom: 1rem;
+}
+
+.alert-err {
+  background: #fef2f2;
+  color: #991b1b;
+  border: 1px solid #fecaca;
+  padding: 0.75rem 1rem;
+  border-radius: var(--radius-sm);
+  margin-bottom: 1rem;
+}
+
+.empty-garage {
+  text-align: center;
+  padding: 3rem 1.5rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.8rem;
+}
+
+.skeleton-vehicle {
+  height: 120px;
+  border-radius: var(--radius-md);
+  background: linear-gradient(90deg, #eceef1 25%, #f5f6f8 50%, #eceef1 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.2s infinite;
+}
+
+.garage-modal {
+  max-width: 560px;
+}
+
+.modal-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
+.modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.65rem;
+  margin-top: 0.5rem;
+}
+
+.mt-block {
+  margin-top: 1.25rem;
+}
+
+.muted-note {
+  color: var(--ink-muted);
+  font-size: 0.9rem;
+}
+
+@media (max-width: 900px) {
+  .garage-auth-gate,
+  .cockpit-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .specs-strip {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
