@@ -1,0 +1,263 @@
+<section class="fo-page">
+  <div class="container">
+    @if (error()) {
+      <div class="fo-alert" role="alert">{{ error() }}</div>
+    }
+
+    @if (loading()) {
+      <div class="d-flex justify-content-center py-5">
+        <div class="spinner-border text-success" role="status">
+          <span class="visually-hidden">Chargement.</span>
+        </div>
+      </div>
+    } @else if (thread(); as currentThread) {
+      <nav class="fo-breadcrumb" aria-label="Fil d'Ariane">
+        <a routerLink="/forum">Forum</a>
+        <span>/</span>
+        <span>{{ currentThread.categoryName }}</span>
+      </nav>
+
+      <header class="fo-thread-hero">
+        <div class="fo-thread-hero-copy">
+          <div class="fo-thread-meta">
+            <span class="fo-category">{{ currentThread.categoryName }}</span>
+            <span class="fo-badge" [class]="'fo-badge ' + threadStatusClasses[currentThread.status]">
+              @if (currentThread.status === 'LOCKED') {
+                <i class="bi bi-lock-fill"></i>
+              }
+              {{ threadStatusLabels[currentThread.status] }}
+            </span>
+          </div>
+          <h1>{{ currentThread.title }}</h1>
+          <p class="fo-meta">
+            <i class="bi bi-person-circle me-1"></i>{{ currentThread.authorName }}
+            <span class="fo-dot">·</span>
+            {{ formatDate(currentThread.createdAt) }}
+            <span class="fo-dot">·</span>
+            {{ currentThread.replyCount }} réponse{{ currentThread.replyCount > 1 ? 's' : '' }}
+          </p>
+        </div>
+        <div class="fo-hero-actions">
+          @if (canEditThread()) {
+            <button class="btn btn-soft" type="button" (click)="startEditThread()">
+              <i class="bi bi-pencil me-1"></i> Modifier
+            </button>
+          }
+          @if (canDeleteThread()) {
+            <button
+              class="btn btn-danger-soft"
+              type="button"
+              [disabled]="busy() === 'thread-delete'"
+              (click)="removeThread()"
+            >
+              <i class="bi bi-trash3 me-1"></i> Supprimer
+            </button>
+          }
+        </div>
+      </header>
+
+      @if (currentThread.status !== 'OPEN') {
+        <div class="fo-notice" [class.fo-notice--muted]="currentThread.status === 'HIDDEN'">
+          @if (currentThread.status === 'LOCKED') {
+            <i class="bi bi-lock-fill me-1"></i> Ce sujet est verrouillé : les nouvelles réponses
+            sont désactivées.
+          } @else if (currentThread.status === 'HIDDEN') {
+            <i class="bi bi-eye-slash-fill me-1"></i> Ce sujet est masqué et n'est visible que par
+            les administrateurs.
+          } @else {
+            <i class="bi bi-trash3-fill me-1"></i> Ce sujet est supprimé.
+          }
+        </div>
+      }
+
+      @if (editingThread()) {
+        <div class="fo-card fo-form-card">
+          <form class="fo-form" [formGroup]="threadForm" (ngSubmit)="saveThread()">
+            <div class="fo-field">
+              <label for="thread-edit-title">Titre</label>
+              <input
+                class="form-control"
+                id="thread-edit-title"
+                type="text"
+                maxlength="140"
+                formControlName="title"
+              />
+            </div>
+            <div class="fo-field">
+              <label for="thread-edit-body">Message</label>
+              <textarea
+                class="form-control"
+                id="thread-edit-body"
+                rows="5"
+                maxlength="4000"
+                formControlName="body"
+              ></textarea>
+            </div>
+            <div class="fo-actions">
+              <button class="btn btn-brand" type="submit" [disabled]="busy() === 'thread-save'">
+                Enregistrer
+              </button>
+              <button class="btn btn-outline-secondary" type="button" (click)="cancelEditThread()">
+                Annuler
+              </button>
+            </div>
+          </form>
+        </div>
+      } @else {
+        <div class="fo-card fo-thread-body">
+          <p>{{ currentThread.body }}</p>
+        </div>
+      }
+
+      @if (isAdmin() && threadActions(currentThread).length > 0) {
+        <div class="fo-mod-actions">
+          <span><i class="bi bi-shield-check me-1"></i>Modération :</span>
+          @for (status of threadActions(currentThread); track status) {
+            <button class="btn btn-soft btn-sm" type="button" [disabled]="busy() === 'thread-status'" (click)="moderateThread(status)">
+              {{ threadActionLabels[status] }}
+            </button>
+          }
+        </div>
+      }
+
+      <div class="fo-section-head">
+        <h2>{{ totalElements() }} réponse{{ totalElements() > 1 ? 's' : '' }}</h2>
+        @if (totalPages() > 1) {
+          <span>Page {{ page() + 1 }} sur {{ totalPages() }}</span>
+        }
+      </div>
+
+      @if (posts().length === 0) {
+        <div class="fo-empty fo-empty--compact">
+          <i class="bi bi-chat"></i>
+          <h2>Aucune réponse</h2>
+          <p>Soyez le premier à aider ou à réagir à ce sujet.</p>
+        </div>
+      } @else {
+        <div class="fo-post-list">
+          @for (post of posts(); track post.id) {
+            <article class="fo-post" [class.fo-post--muted]="post.status !== 'VISIBLE'">
+              <div class="fo-post-head">
+                <div>
+                  <strong><i class="bi bi-person-circle me-1"></i>{{ post.authorName }}</strong>
+                  <p class="fo-meta">
+                    {{ formatDate(post.createdAt) }}
+                    @if (post.updatedAt !== post.createdAt) {
+                      <span class="fo-dot">·</span> modifiée le {{ formatDate(post.updatedAt) }}
+                    }
+                  </p>
+                </div>
+                @if (post.status !== 'VISIBLE') {
+                  <span class="fo-badge" [class]="'fo-badge ' + postStatusClasses[post.status]">
+                    {{ postStatusLabels[post.status] }}
+                  </span>
+                }
+              </div>
+
+              @if (editingPostId() === post.id) {
+                <form class="fo-form" [formGroup]="postForm" (ngSubmit)="savePost(post)">
+                  <div class="fo-field">
+                    <label [for]="'post-edit-' + post.id">Réponse</label>
+                    <textarea
+                      class="form-control"
+                      [id]="'post-edit-' + post.id"
+                      rows="4"
+                      maxlength="4000"
+                      formControlName="body"
+                    ></textarea>
+                  </div>
+                  <div class="fo-actions">
+                    <button class="btn btn-brand btn-sm" type="submit" [disabled]="busy() === post.id">
+                      Enregistrer
+                    </button>
+                    <button class="btn btn-outline-secondary btn-sm" type="button" (click)="cancelEditPost()">
+                      Annuler
+                    </button>
+                  </div>
+                </form>
+              } @else {
+                <p class="fo-post-body">{{ post.body }}</p>
+                @if (canEditPost(post) || postActions(post).length > 0) {
+                  <div class="fo-post-actions">
+                    @if (canEditPost(post)) {
+                      <button class="btn btn-soft btn-sm" type="button" (click)="startEditPost(post)">
+                        <i class="bi bi-pencil me-1"></i>Modifier
+                      </button>
+                      <button
+                        class="btn btn-danger-soft btn-sm"
+                        type="button"
+                        [disabled]="busy() === post.id"
+                        (click)="removePost(post)"
+                      >
+                        <i class="bi bi-trash3 me-1"></i>Supprimer
+                      </button>
+                    }
+                    @for (status of postActions(post); track status) {
+                      <button
+                        class="btn btn-soft btn-sm"
+                        type="button"
+                        [disabled]="busy() === post.id"
+                        (click)="moderatePost(post, status)"
+                      >
+                        {{ status === 'HIDDEN' ? 'Masquer' : 'Restaurer' }}
+                      </button>
+                    }
+                  </div>
+                }
+              }
+            </article>
+          }
+        </div>
+      }
+
+      @if (totalPages() > 1) {
+        <nav class="fo-pagination" aria-label="Pagination des réponses">
+          <button class="btn btn-soft" type="button" [disabled]="page() === 0" (click)="loadPosts(page() - 1)">
+            ‹ Précédent
+          </button>
+          <span>Page {{ page() + 1 }} sur {{ totalPages() }}</span>
+          <button
+            class="btn btn-soft"
+            type="button"
+            [disabled]="page() + 1 >= totalPages()"
+            (click)="loadPosts(page() + 1)"
+          >
+            Suivant ›
+          </button>
+        </nav>
+      }
+
+      @if (currentThread.status === 'OPEN') {
+        <div class="fo-card fo-reply-card">
+          <h2><i class="bi bi-reply-fill me-1"></i>Répondre</h2>
+          <form class="fo-form" [formGroup]="replyForm" (ngSubmit)="submitReply()">
+            <div class="fo-field">
+              <label for="forum-reply">Votre réponse</label>
+              <textarea
+                class="form-control"
+                id="forum-reply"
+                rows="4"
+                maxlength="4000"
+                placeholder="Restez courtois et apportez des éléments concrets."
+                formControlName="body"
+              ></textarea>
+            </div>
+            <div class="fo-actions">
+              <button class="btn btn-brand" type="submit" [disabled]="busy() === 'reply'">
+                <i class="bi bi-send me-1"></i>
+                {{ busy() === 'reply' ? 'Publication…' : 'Publier la réponse' }}
+              </button>
+            </div>
+          </form>
+        </div>
+      }
+    } @else {
+      <div class="fo-empty">
+        <i class="bi bi-exclamation-circle"></i>
+        <h2>Sujet introuvable</h2>
+        <p>Ce sujet a peut-être été supprimé ou masqué par la modération.</p>
+        <a class="btn btn-brand" routerLink="/forum">Retour au forum</a>
+      </div>
+    }
+  </div>
+</section>

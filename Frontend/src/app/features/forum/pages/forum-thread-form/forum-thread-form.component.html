@@ -1,0 +1,89 @@
+<section class="fo-page">
+  <div class="container">
+    <header class="fo-hero">
+      <div class="fo-hero-copy">
+        <span class="fo-eyebrow">Nouveau sujet</span>
+        <h1>Lancer une discussion</h1>
+        <p>
+          Choisissez la catégorie la plus proche de votre question. Un titre clair et un message
+          détaillé vous aideront à obtenir des réponses utiles.
+        </p>
+      </div>
+      <div class="fo-hero-actions">
+        <a class="btn btn-soft" routerLink="/forum">
+          <i class="bi bi-arrow-left me-1"></i> Retour au forum
+        </a>
+      </div>
+    </header>
+
+    @if (error()) {
+      <div class="fo-alert" role="alert">{{ error() }}</div>
+    }
+
+    @if (loading()) {
+      <div class="d-flex justify-content-center py-5">
+        <div class="spinner-border text-success" role="status">
+          <span class="visually-hidden">Chargement.</span>
+        </div>
+      </div>
+    } @else {
+      <div class="fo-card fo-form-card">
+        <form class="fo-form" [formGroup]="form" (ngSubmit)="submit()">
+          <div class="fo-field">
+            <label for="forum-category">Catégorie</label>
+            <select class="form-select" id="forum-category" formControlName="categoryId">
+              @for (category of categories(); track category.id) {
+                <option [value]="category.id">{{ category.name }}</option>
+              }
+            </select>
+            @if (showError('categoryId')) {
+              <p class="fo-field-error">La catégorie est obligatoire.</p>
+            }
+          </div>
+
+          <div class="fo-field">
+            <label for="forum-title">Titre</label>
+            <input
+              class="form-control"
+              id="forum-title"
+              type="text"
+              maxlength="140"
+              placeholder="Ex. : Quand faut-il changer les plaquettes de frein ?"
+              formControlName="title"
+            />
+            @if (showError('title')) {
+              <p class="fo-field-error">Le titre doit contenir entre 3 et 140 caractères.</p>
+            }
+          </div>
+
+          <div class="fo-field">
+            <label for="forum-body">Message</label>
+            <textarea
+              class="form-control"
+              id="forum-body"
+              rows="7"
+              maxlength="4000"
+              placeholder="Décrivez votre question, le véhicule concerné et ce que vous avez déjà essayé."
+              formControlName="body"
+            ></textarea>
+            <div class="fo-field-foot">
+              <span class="form-text">5 à 4000 caractères. Pas de données personnelles.</span>
+              <span class="form-text">{{ form.controls.body.value.length }} / 4000</span>
+            </div>
+            @if (showError('body')) {
+              <p class="fo-field-error">Le message doit contenir entre 5 et 4000 caractères.</p>
+            }
+          </div>
+
+          <div class="fo-actions">
+            <button class="btn btn-brand" type="submit" [disabled]="saving()">
+              <i class="bi bi-send me-1"></i>
+              {{ saving() ? 'Publication…' : 'Publier le sujet' }}
+            </button>
+            <a class="btn btn-outline-secondary" routerLink="/forum">Annuler</a>
+          </div>
+        </form>
+      </div>
+    }
+  </div>
+</section>
