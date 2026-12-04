@@ -1,0 +1,110 @@
+<section class="fo-page">
+  <div class="container">
+    <header class="fo-hero">
+      <div class="fo-hero-copy">
+        <span class="fo-eyebrow">Communauté Mecanico</span>
+        <h1>Forum</h1>
+        <p>
+          Posez vos questions, partagez vos retours d'atelier et échangez avec la communauté
+          autour de l'entretien, des pannes et des bons plans automobiles.
+        </p>
+      </div>
+      <div class="fo-hero-actions">
+        <a class="btn btn-brand" routerLink="/forum/new">
+          <i class="bi bi-plus-lg me-1"></i> Nouveau sujet
+        </a>
+      </div>
+    </header>
+
+    @if (error()) {
+      <div class="fo-alert" role="alert">{{ error() }}</div>
+    }
+
+    <div class="fo-filters" role="group" aria-label="Filtrer par catégorie">
+      <button type="button" [class.active]="selectedCategory() === null" (click)="selectCategory(null)">
+        Toutes
+      </button>
+      @for (category of categories(); track category.id) {
+        <button
+          type="button"
+          [class.active]="selectedCategory() === category.id"
+          (click)="selectCategory(category.id)"
+          [title]="category.description"
+        >
+          {{ category.name }}
+        </button>
+      }
+    </div>
+
+    @if (loading()) {
+      <div class="d-flex justify-content-center py-5">
+        <div class="spinner-border text-success" role="status">
+          <span class="visually-hidden">Chargement.</span>
+        </div>
+      </div>
+    } @else if (threads().length === 0) {
+      <div class="fo-empty">
+        <i class="bi bi-chat-square-text"></i>
+        <h2>Aucun sujet pour le moment</h2>
+        <p>Lancez la discussion en créant le premier sujet de cette catégorie.</p>
+        <a class="btn btn-brand" routerLink="/forum/new">Créer un sujet</a>
+      </div>
+    } @else {
+      <div class="fo-section-head">
+        <h2>{{ totalElements() }} sujet{{ totalElements() > 1 ? 's' : '' }}</h2>
+        @if (totalPages() > 1) {
+          <span>Page {{ page() + 1 }} sur {{ totalPages() }}</span>
+        }
+      </div>
+
+      <div class="fo-thread-list">
+        @for (thread of threads(); track thread.id) {
+          <article class="fo-thread-card">
+            <div class="fo-thread-main">
+              <div class="fo-thread-meta">
+                <span class="fo-category">{{ thread.categoryName }}</span>
+                <span class="fo-badge" [class]="'fo-badge ' + statusClasses[thread.status]">
+                  @if (thread.status === 'LOCKED') {
+                    <i class="bi bi-lock-fill"></i>
+                  }
+                  {{ statusLabels[thread.status] }}
+                </span>
+              </div>
+              <h3>
+                <a [routerLink]="['/forum', thread.id]">{{ thread.title }}</a>
+              </h3>
+              <p class="fo-excerpt">{{ excerpt(thread.body) }}</p>
+              <p class="fo-meta">
+                <i class="bi bi-person-circle me-1"></i>{{ thread.authorName }}
+                <span class="fo-dot">·</span>
+                {{ formatDate(thread.createdAt) }}
+              </p>
+            </div>
+            <div class="fo-thread-stats">
+              <strong>{{ thread.replyCount }}</strong>
+              <span>réponse{{ thread.replyCount > 1 ? 's' : '' }}</span>
+              <small>Dernière activité<br />{{ formatDate(thread.lastActivityAt) }}</small>
+            </div>
+          </article>
+        }
+      </div>
+
+      @if (totalPages() > 1) {
+        <nav class="fo-pagination" aria-label="Pagination du forum">
+          <button class="btn btn-soft" type="button" [disabled]="page() === 0" (click)="load(page() - 1)">
+            ‹ Précédent
+          </button>
+          <span>Page {{ page() + 1 }} sur {{ totalPages() }}</span>
+          <button
+            class="btn btn-soft"
+            type="button"
+            [disabled]="page() + 1 >= totalPages()"
+            (click)="load(page() + 1)"
+          >
+            Suivant ›
+          </button>
+        </nav>
+      }
+    }
+  </div>
+</section>

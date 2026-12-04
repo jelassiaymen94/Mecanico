@@ -182,6 +182,9 @@ et 3 réponses. Il ne s'exécute que si les collections sont vides et si `SEED_D
 - `ReviewServiceTest` — création, édition, signalement, modération, retrait, réponses.
 - `ReviewFlowIntegrationTest` — parcours complet sur MongoDB via Testcontainers
   (ignoré automatiquement si Docker n'est pas disponible).
+- `ForumStatusTest` — transitions des statuts de sujet et de réponse.
+- `ForumServiceTest` — permissions auteur/ADMIN, verrouillage, masquage, suppression logique
+  et compteur de réponses.
 
 ```bash
 cd Backend/review-service
@@ -191,3 +194,23 @@ cd Backend/review-service
 Le scénario de validation visuelle (cinq pages, cycle de vie complet, modération et
 vérifications Swagger) est décrit dans
 [`Documentation/testing-ms5.md`](testing-ms5.md).
+
+## 10. Extension forum général
+
+MS5 héberge également un **forum général** pour les échanges communautaires qui ne relèvent
+pas d'un avis : questions d'entretien, diagnostics, retours d'atelier et bons plans.
+
+- Package isolé : `com.mecanico.review.forum`.
+- Collections préfixées : `forum_categories`, `forum_threads`, `forum_posts`.
+- Routes : `/api/forum/**` (authentifiées) et `/api/forum/admin/**` (ADMIN).
+- Interface Angular : `/forum`, `/forum/new`, `/forum/:id`, `/forum/moderation`.
+- Modération : verrouiller, rouvrir, masquer, restaurer, supprimer logiquement.
+- Données de démonstration : 4 catégories, 5 sujets, 15 réponses.
+
+Le forum réutilise le JWT, la gateway et la base MongoDB de MS5. Il reste dans un package
+distinct pour permettre une extraction future vers un service dédié.
+
+Documentation complète :
+[`Documentation/architecture-forum.md`](architecture-forum.md). Guide de test :
+[`Documentation/testing-forum.md`](testing-forum.md). Support de présentation :
+[`Documentation/presentation-forum.md`](presentation-forum.md).

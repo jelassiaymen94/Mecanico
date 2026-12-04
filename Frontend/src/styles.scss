@@ -2,6 +2,8 @@
 @use "styles/marketplace";
 // MS5 - Review & Rating (local `rv-` classes)
 @use "styles/reviews";
+// MS5 - General forum (local `fo-` classes)
+@use "styles/forum";
 
 :root {
   --mc-brand: #0d9488;

@@ -49,6 +49,11 @@ export const routes: Routes = [
         loadChildren: () =>
           import('./features/reviews/reviews.routes').then((m) => m.REVIEW_ROUTES),
       },
+      // MS5 - General forum
+      {
+        path: 'forum',
+        loadChildren: () => import('./features/forum/forum.routes').then((m) => m.FORUM_ROUTES),
+      },
       // MS3 - Marketplace & live tracking (wrapped so its global styles stay scoped)
       {
         path: '',

@@ -1,8 +1,8 @@
-# Mecanico — MS1 Vehicle Passport
+# Mecanico — Plateforme véhicule, marketplace et avis/forum
 
-Microservice **Vehicle Passport** de la plateforme Mecanico : un carnet de bord numérique par
-véhicule (entretien, documents administratifs, kilométrage, rappels) avec un score de santé
-déterministe, accompagné d'un portail Angular.
+Plateforme distribuée Mecanico : passeport numérique du véhicule (**MS1**), marketplace et
+dépannage (**MS3**), avis/notation et forum communautaire (**MS5**), derrière une API Gateway
+et un registre Eureka, avec un portail Angular unique.
 
 > Module AWD — Architecture Web Distribuée — 2026-2027
 
@@ -13,6 +13,7 @@ dépôt voisin `../Mecanico-Users`.
 
 - [Architecture](#architecture)
 - [Fonctionnalités](#fonctionnalités)
+- [MS5 — Avis et forum](#ms5--avis-et-forum)
 - [Stack technique](#stack-technique)
 - [Structure du dépôt](#structure-du-dépôt)
 - [Bases de données](#bases-de-données)
@@ -25,20 +26,28 @@ dépôt voisin `../Mecanico-Users`.
 
 ```mermaid
 flowchart LR
-    A[Angular<br/>Vehicle Passport :4201] -->|/api/auth| U[Users service :8083]
-    A -->|/api/** + JWT| P[Passport service :8082]
-    B[Angular<br/>Users portal :4200] --> U
+    A[Portail Angular<br/>Vehicle Passport :4201] -->|/api/auth| U[Users service :8083]
+    A -->|/api/** + JWT| G[API Gateway :8084]
+    G --> P[Passport service :8082]
+    G --> R[Review service :8085]
+    A -->|REST + JWT| M[Marketplace service :8081]
+    B[Portail Angular<br/>Users :4200] --> U
     U --> UDB[(mecanico_users_db)]
     P --> VDB[(mecanico_vehicle_passport_db)]
+    R --> MDB[(mecanico_review_db)]
+    E[Eureka :8761] -.-> G
+    E -.-> P
+    E -.-> R
 ```
 
-- Le portail Passport s'authentifie auprès du **Users service** (8083) et réutilise le même JWT
-  pour appeler le service Passport (8082).
-- Les deux services partagent le même secret HMAC (`JWT_SECRET`) ; MS1 valide les jetons sans
-  appeler le Users service à chaque requête.
-- Keycloak, Eureka, Config Server et l'API Gateway ne sont pas encore déployés : l'architecture
-  actuelle les remplace par un JWT auto-émis et des URLs directes, mais les services sont prêts
-  à être placés derrière une gateway.
+- Le portail unique s'authentifie auprès du **Users service** (8083) et réutilise le même JWT
+  pour appeler les services métier.
+- Les services partagent le même secret HMAC (`JWT_SECRET`) ; chaque service valide les jetons
+  sans appeler le Users service à chaque requête.
+- L'**API Gateway** (8084) et **Eureka** (8761) sont déployés par Docker Compose. La gateway
+  route `/api/reviews/**` et `/api/forum/**` vers MS5 ; Marketplace est encore appelé
+  directement sur 8081.
+- MS5 stocke ses avis et son forum dans MongoDB (`mecanico_review_db`).
 
 ## Fonctionnalités
 
@@ -58,17 +67,49 @@ flowchart LR
   formulaire véhicule.
 - **Contrôle d'accès** : un conducteur ne voit que ses véhicules ; gestionnaire de flotte et
   administrateur voient tout le parc.
+- **Avis & notation (MS5)** : avis après prestation, note moyenne prestataire, réponses
+  prestataire, signalements et modération ADMIN.
+- **Forum communautaire (MS5)** : catégories, sujets, réponses, édition de son propre contenu,
+  verrouillage, masquage/restauration et suppression logique.
+
+## MS5 — Avis et forum
+
+MS5 est un service Spring Boot autonome sur le port **8085**, enregistré dans Eureka et routé
+par la gateway sous `/api/reviews/**` et `/api/forum/**`. Il utilise MongoDB
+(`mecanico_review_db`) et publie/consomme des événements RabbitMQ lorsque les intégrations sont
+activées.
+
+### Forum général
+
+| Route | Page | Accès |
+|---|---|---|
+| `/forum` | Liste des sujets, filtres par catégorie, pagination | Authentifié |
+| `/forum/new` | Création d'un sujet | Authentifié |
+| `/forum/:id` | Détail, réponses, édition, modération | Authentifié |
+| `/forum/moderation` | File de modération des sujets | `ADMIN` |
+
+- Collections : `forum_categories`, `forum_threads`, `forum_posts`.
+- Statuts des sujets : `OPEN`, `LOCKED`, `HIDDEN`, `DELETED`.
+- Statuts des réponses : `VISIBLE`, `HIDDEN`, `DELETED`.
+- Un auteur gère son propre contenu ; un ADMIN peut verrouiller, masquer, restaurer et
+  supprimer logiquement.
+- Le contenu masqué ou supprimé renvoie `404` aux non-admins.
+- Jeu de démonstration : 4 catégories, 5 sujets et 15 réponses.
+
+Documentation : [`Documentation/architecture-forum.md`](Documentation/architecture-forum.md)
+et [`Documentation/testing-forum.md`](Documentation/testing-forum.md).
 
 ## Stack technique
 
 | Couche | Technologie |
 |---|---|
-| Backend | Java 21, Spring Boot 3.5, Spring Security, Spring Data JPA, Bean Validation |
-| JWT | JJWT 0.12 (HS256), filtre d'authentification partagé avec le Users service |
-| Base | MySQL 8+ (WAMP), base par service |
+| Backend | Java 21, Spring Boot 3.5, Spring Security, Spring Data JPA, Spring Data MongoDB, Bean Validation |
+| JWT | JJWT 0.12 (HS256), filtre d'authentification partagé entre les services |
+| Base | MySQL 8+ pour MS1/Users/MS3, MongoDB pour MS5 |
+| Distribution | API Gateway Spring Cloud (8084), Eureka (8761), RabbitMQ (MS5) |
 | Documentation API | springdoc-openapi / Swagger UI |
 | Frontend | Angular 21 standalone, signals, zoneless, Bootstrap 5, Bootstrap Icons |
-| Tests manuels | Swagger, portails Angular, API REST |
+| Tests | JUnit 5, Mockito, Testcontainers, Swagger, portails Angular, API REST |
 
 ## Structure du dépôt
 
@@ -81,15 +122,21 @@ Mecanico/
 │   ├── review-service/               # Spring Boot MS5 Review & Rating (port 8085, MongoDB)
 │   └── vehicle-passport-service/     # Spring Boot MS1 (port 8082)
 ├── Database/
-│   └── 02_mecanico_vehicle_passport_db.sql
+│   ├── 02_mecanico_vehicle_passport_db.sql
+│   └── 03_mecanico_review_db.sql     # miroir SQL de MS5 (avis + forum)
 ├── Documentation/
 │   ├── architecture.md               # MS1 : contrat API, modèle, règles, sécurité
 │   ├── architecture-ms5.md           # MS5 : avis, notation, modération
+│   ├── architecture-forum.md         # MS5 : forum général (catégories, sujets, réponses)
 │   ├── testing-ms5.md                # MS5 : guide de test visuel et API
+│   ├── testing-forum.md              # MS5 : guide de test du forum
+│   ├── presentation-forum.md         # MS5 : support de présentation du forum
 │   ├── Diagrams/ms1-class-diagram.mmd
 │   ├── Diagrams/ms5-class-diagram.mmd
+│   ├── Diagrams/forum-class-diagram.mmd
+│   ├── Diagrams/forum-sequence.mmd
 │   └── Presentation/
-├── Frontend/                         # Angular Vehicle Passport + MS3 Marketplace/Dépannage (port 4201)
+├── Frontend/                         # Angular MS1 + MS3 Marketplace/Dépannage + MS5 Avis/Forum (port 4201)
 └── README.md
 ```
 
@@ -118,9 +165,12 @@ MS5 Review & Rating utilise MongoDB :
 |---|---|---|
 | `mecanico_review_db` | Review :8085 | Automatique au premier démarrage (Spring Data, index compris) |
 
+MS5 y stocke les avis (`reviews`, `review_replies`, `completed_requests`) et le forum
+(`forum_categories`, `forum_threads`, `forum_posts`).
+
 Le script [`Database/03_mecanico_review_db.sql`](Database/03_mecanico_review_db.sql) fournit le
-miroir relationnel du modèle Mongo (tables, index, vue de notation) et le jeu de démonstration,
-pour la livraison et les outils SQL.
+miroir relationnel du modèle Mongo (tables d'avis, tables de forum, index, vue de notation) et
+le jeu de démonstration, pour la livraison et les outils SQL.
 
 ### Import avec WAMP
 
@@ -234,16 +284,40 @@ Dans le portail, les pages **Marketplace** (`/marketplace`) et **Roadside assist
 `environment.marketplaceApiBaseUrl`. Le service n'est pas encore enregistré dans Eureka ni
 routé par l'API Gateway.
 
+### 6. Review service (MS5) — port 8085
+
+Avec Docker :
+
+```bash
+docker compose --profile ms5 up -d --build
+```
+
+Ou en local, avec MongoDB sur `27017` et JDK 21 :
+
+```bash
+cd Backend/review-service
+./mvnw spring-boot:run
+```
+
+- Santé : http://localhost:8085/actuator/health
+- Swagger : http://localhost:8085/swagger-ui.html
+- Avis : `/api/reviews/**` via la gateway (8084)
+- Forum : `/api/forum/**` via la gateway (8084)
+
+Le seeder crée les avis et le forum de démonstration au premier démarrage
+(`SEED_DEMO_DATA=true`).
+
 ### Variables d'environnement utiles
 
 | Variable | Défaut | Service |
 |---|---|---|
-| `DB_USER` / `DB_PASSWORD` | `mecanico` / `mecanico` | Les deux |
-| `JWT_SECRET` | secret de développement | **Identique dans les deux services** |
-| `CORS_ORIGINS` | `http://localhost:4200,4201` | Les deux |
+| `DB_USER` / `DB_PASSWORD` | `mecanico` / `mecanico` | MS1, Users, MS3 |
+| `JWT_SECRET` | secret de développement | **Identique dans tous les services** |
+| `CORS_ORIGINS` | `http://localhost:4200,4201` | Tous |
+| `MONGODB_URI` | `mongodb://localhost:27017/mecanico_review_db` | Review (MS5) |
+| `SEED_DEMO_DATA` | `true` | Tous |
 | `SCHEDULER_ENABLED` | `true` | Passport |
 | `DOCUMENT_SCAN_CRON` | `0 0 8 * * *` | Passport |
-| `SEED_DEMO_DATA` | `true` | Les deux |
 
 ## Comptes de démonstration
 
@@ -257,6 +331,9 @@ Mot de passe commun : **`Password123!`**
 | `driver2@mecanico.tn` | `DRIVER` | Renault Clio, Peugeot 208, Hyundai Tucson |
 | `provider@mecanico.tn` | `PROVIDER` | Aucun véhicule par défaut |
 | `pending@mecanico.tn` | `DRIVER` (PENDING) | Connexion refusée tant que le compte n'est pas activé |
+
+Tous les comptes actifs peuvent consulter et alimenter le forum. Seul `ADMIN` accède à la
+modération (`/forum/moderation`).
 
 ## Règles métier
 
@@ -296,10 +373,20 @@ Grades : `EXCELLENT ≥ 85`, `GOOD ≥ 70`, `FAIR ≥ 50`, `POOR < 50`.
   diagramme de classes Mermaid.
 - [`Documentation/architecture-ms5.md`](Documentation/architecture-ms5.md) — MS5 Review & Rating :
   cycle de vie des avis, API, événements RabbitMQ, modération et pages Angular.
+- [`Documentation/architecture-forum.md`](Documentation/architecture-forum.md) — forum général
+  MS5 : périmètre, modèle de domaine, API, permissions et cycle de vie.
 - [`Documentation/testing-ms5.md`](Documentation/testing-ms5.md) — guide de test visuel et API
   de MS5 : démarrage, jeu de données, scénarios par rôle et vérifications Swagger.
+- [`Documentation/testing-forum.md`](Documentation/testing-forum.md) — guide de test du forum :
+  catégories, sujets, réponses, permissions et modération.
+- [`Documentation/presentation-forum.md`](Documentation/presentation-forum.md) — support de
+  présentation et scénario de démonstration du forum.
 - [`Documentation/Diagrams/ms5-class-diagram.mmd`](Documentation/Diagrams/ms5-class-diagram.mmd) —
   diagramme de classes MS5.
+- [`Documentation/Diagrams/forum-class-diagram.mmd`](Documentation/Diagrams/forum-class-diagram.mmd) —
+  diagramme de classes du forum.
+- [`Documentation/Diagrams/forum-sequence.mmd`](Documentation/Diagrams/forum-sequence.mmd) —
+  séquence de création d'un sujet et d'une réponse.
 - `Backend/vehicle-passport-service/README.md` — guide du backend.
 - `Frontend/README.md` — guide du portail Angular.
 - `../Mecanico-Users/README.md` — service Users, comptes, rôles et administration.

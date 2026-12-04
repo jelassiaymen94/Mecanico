@@ -37,6 +37,7 @@ export class ShellComponent {
       { label: 'Marketplace', icon: 'bi-shop', path: '/marketplace' },
       { label: 'Roadside assistance', icon: 'bi-truck', path: '/dispatch' },
       { label: 'Reviews', icon: 'bi-star-fill', path: '/reviews/mine' },
+      { label: 'Forum', icon: 'bi-chat-dots-fill', path: '/forum' },
     ];
 
     if (this.auth.user()?.role === 'PROVIDER') {
@@ -51,6 +52,11 @@ export class ShellComponent {
         label: 'Review moderation',
         icon: 'bi-shield-check',
         path: '/reviews/moderation',
+      });
+      items.push({
+        label: 'Forum moderation',
+        icon: 'bi-shield-exclamation',
+        path: '/forum/moderation',
       });
     }
     return items;
@@ -125,6 +131,18 @@ export class ShellComponent {
     }
     if (url.startsWith('/reviews')) {
       return 'My reviews';
+    }
+    if (/^\/forum\/new/.test(url)) {
+      return 'New thread';
+    }
+    if (/^\/forum\/moderation/.test(url)) {
+      return 'Forum moderation';
+    }
+    if (/^\/forum\/[^/]+/.test(url)) {
+      return 'Forum thread';
+    }
+    if (url.startsWith('/forum')) {
+      return 'Forum';
     }
     return 'Dashboard';
   }

@@ -1,0 +1,31 @@
+sequenceDiagram
+    autonumber
+    actor U as Utilisateur authentifié
+    participant A as Portail Angular
+    participant G as API Gateway
+    participant S as Review service (forum)
+    participant DB as MongoDB
+
+    U->>A: Créer un sujet
+    A->>G: POST /api/forum/threads (JWT)
+    G->>S: Routage /api/forum/**
+    S->>S: Valider JWT et catégorie
+    S->>DB: save forum_threads (status OPEN)
+    DB-->>S: Sujet créé
+    S-->>G: 201 ThreadResponse
+    G-->>A: 201 ThreadResponse
+    A-->>U: Redirection vers /forum/:id
+
+    U->>A: Publier une réponse
+    A->>G: POST /api/forum/threads/{id}/posts (JWT)
+    G->>S: Routage /api/forum/**
+    S->>DB: findById forum_threads
+    DB-->>S: Sujet (status OPEN)
+    S->>DB: save forum_posts (status VISIBLE)
+    S->>DB: update forum_threads (replyCount +1, lastActivityAt)
+    S-->>G: 201 PostResponse
+    G-->>A: 201 PostResponse
+    A-->>U: Réponse affichée
+
+    Note over S,DB: Si le sujet est LOCKED, MS5 renvoie 409 sans créer de réponse.
+    Note over S,DB: Si le sujet est HIDDEN/DELETED, un non-admin reçoit 404.

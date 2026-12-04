@@ -8,4 +8,6 @@ export const environment = {
   marketplaceApiBaseUrl: 'http://localhost:8081',
   // MS5 Review & Rating service: registered with Eureka and routed by the gateway.
   reviewsApiBaseUrl: 'http://localhost:8084',
+  // MS5 forum: same service and gateway route.
+  forumApiBaseUrl: 'http://localhost:8084',
 };
