@@ -26,11 +26,11 @@ spring:
               predicates:
                 - Path=/api/admin/scan,/api/catalog/**,/api/vehicles/**,/api/dashboard/**,/api/notifications/**,/api/me/**
 
-            # Review & Rating service: reviews, provider ratings, moderation, replies
+            # Review & Rating service: reviews, provider ratings, moderation, replies and forum
             - id: mecanico-review-service
               uri: lb://mecanico-review-service
               predicates:
-                - Path=/api/reviews,/api/reviews/**
+                - Path=/api/reviews,/api/reviews/**,/api/forum,/api/forum/**
 
           globalcors:
             add-to-simple-url-handler-mapping: true
