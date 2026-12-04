@@ -3,7 +3,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 export function apiErrorMessage(error: unknown, fallback: string): string {
   if (error instanceof HttpErrorResponse) {
     if (error.status === 0) {
-      return 'Le serveur est injoignable. Vérifie que le backend est démarré sur http://localhost:8081.';
+      return 'Le serveur est injoignable. Vérifie que le backend est démarré.';
     }
 
     const body = error.error as { message?: unknown } | null;

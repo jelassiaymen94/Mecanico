@@ -29,13 +29,32 @@ export class ShellComponent {
     return role ? (ROLE_LABELS[role] ?? role) : '';
   });
 
-  readonly navItems: NavItem[] = [
-    { label: 'Dashboard', icon: 'bi-grid-1x2-fill', path: '/dashboard' },
-    { label: 'Vehicles', icon: 'bi-car-front-fill', path: '/vehicles' },
-    { label: 'Notifications', icon: 'bi-bell-fill', path: '/notifications' },
-    { label: 'Marketplace', icon: 'bi-shop', path: '/marketplace' },
-    { label: 'Roadside assistance', icon: 'bi-truck', path: '/dispatch' },
-  ];
+  readonly navItems = computed<NavItem[]>(() => {
+    const items: NavItem[] = [
+      { label: 'Dashboard', icon: 'bi-grid-1x2-fill', path: '/dashboard' },
+      { label: 'Vehicles', icon: 'bi-car-front-fill', path: '/vehicles' },
+      { label: 'Notifications', icon: 'bi-bell-fill', path: '/notifications' },
+      { label: 'Marketplace', icon: 'bi-shop', path: '/marketplace' },
+      { label: 'Roadside assistance', icon: 'bi-truck', path: '/dispatch' },
+      { label: 'Reviews', icon: 'bi-star-fill', path: '/reviews/mine' },
+    ];
+
+    if (this.auth.user()?.role === 'PROVIDER') {
+      items.push({
+        label: 'Reviews received',
+        icon: 'bi-chat-square-text-fill',
+        path: '/reviews/inbox',
+      });
+    }
+    if (this.auth.isAdmin()) {
+      items.push({
+        label: 'Review moderation',
+        icon: 'bi-shield-check',
+        path: '/reviews/moderation',
+      });
+    }
+    return items;
+  });
 
   constructor() {
     this.router.events
@@ -88,6 +107,24 @@ export class ShellComponent {
     }
     if (url.startsWith('/dispatch')) {
       return 'Roadside assistance';
+    }
+    if (/^\/reviews\/new/.test(url)) {
+      return 'Leave a review';
+    }
+    if (/^\/reviews\/inbox/.test(url)) {
+      return 'Reviews received';
+    }
+    if (/^\/reviews\/moderation/.test(url)) {
+      return 'Review moderation';
+    }
+    if (/^\/reviews\/provider\/me/.test(url)) {
+      return 'My reviews received';
+    }
+    if (/^\/reviews\/provider/.test(url)) {
+      return 'Provider reviews';
+    }
+    if (url.startsWith('/reviews')) {
+      return 'My reviews';
     }
     return 'Dashboard';
   }
