@@ -379,6 +379,9 @@ Notes initiales des prestataires :
 - [ ] Codes `400/401/403/404/409` au format `ApiError`
 - [ ] Optionnel : événement MS2 simulé, traité une seule fois
 
+> Le **forum général** ajouté à MS5 possède son propre parcours de validation :
+> [`Documentation/testing-forum.md`](testing-forum.md).
+
 ---
 
 ## Annexe A — Générateur de session locale

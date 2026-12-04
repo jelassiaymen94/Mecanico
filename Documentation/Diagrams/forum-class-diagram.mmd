@@ -1,0 +1,55 @@
+classDiagram
+    direction LR
+
+    class ForumCategory {
+      String id
+      String slug
+      String name
+      String description
+      Integer position
+    }
+
+    class ForumThread {
+      String id
+      String categoryId
+      Long authorId
+      String authorName
+      String title
+      String body
+      ThreadStatus status
+      int replyCount
+      Instant lastActivityAt
+      Instant createdAt
+      Instant updatedAt
+    }
+
+    class ForumPost {
+      String id
+      String threadId
+      Long authorId
+      String authorName
+      String body
+      PostStatus status
+      Instant createdAt
+      Instant updatedAt
+    }
+
+    class ThreadStatus {
+      <<enumeration>>
+      OPEN
+      LOCKED
+      HIDDEN
+      DELETED
+    }
+
+    class PostStatus {
+      <<enumeration>>
+      VISIBLE
+      HIDDEN
+      DELETED
+    }
+
+    ForumCategory "1" --> "*" ForumThread : catégorise
+    ForumThread "1" --> "*" ForumPost : contient
+    ForumThread --> ThreadStatus : statut
+    ForumPost --> PostStatus : statut

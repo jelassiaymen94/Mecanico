@@ -81,13 +81,18 @@ Mecanico/
 │   ├── review-service/               # Spring Boot MS5 Review & Rating (port 8085, MongoDB)
 │   └── vehicle-passport-service/     # Spring Boot MS1 (port 8082)
 ├── Database/
-│   └── 02_mecanico_vehicle_passport_db.sql
+│   ├── 02_mecanico_vehicle_passport_db.sql
+│   └── 03_mecanico_review_db.sql     # miroir SQL de MS5 (avis + forum)
 ├── Documentation/
 │   ├── architecture.md               # MS1 : contrat API, modèle, règles, sécurité
 │   ├── architecture-ms5.md           # MS5 : avis, notation, modération
+│   ├── architecture-forum.md         # MS5 : forum général (catégories, sujets, réponses)
 │   ├── testing-ms5.md                # MS5 : guide de test visuel et API
+│   ├── testing-forum.md              # MS5 : guide de test du forum
 │   ├── Diagrams/ms1-class-diagram.mmd
 │   ├── Diagrams/ms5-class-diagram.mmd
+│   ├── Diagrams/forum-class-diagram.mmd
+│   ├── Diagrams/forum-sequence.mmd
 │   └── Presentation/
 ├── Frontend/                         # Angular Vehicle Passport + MS3 Marketplace/Dépannage (port 4201)
 └── README.md
@@ -296,10 +301,18 @@ Grades : `EXCELLENT ≥ 85`, `GOOD ≥ 70`, `FAIR ≥ 50`, `POOR < 50`.
   diagramme de classes Mermaid.
 - [`Documentation/architecture-ms5.md`](Documentation/architecture-ms5.md) — MS5 Review & Rating :
   cycle de vie des avis, API, événements RabbitMQ, modération et pages Angular.
+- [`Documentation/architecture-forum.md`](Documentation/architecture-forum.md) — forum général
+  MS5 : périmètre, modèle de domaine, API, permissions et cycle de vie.
 - [`Documentation/testing-ms5.md`](Documentation/testing-ms5.md) — guide de test visuel et API
   de MS5 : démarrage, jeu de données, scénarios par rôle et vérifications Swagger.
+- [`Documentation/testing-forum.md`](Documentation/testing-forum.md) — guide de test du forum :
+  catégories, sujets, réponses, permissions et modération.
 - [`Documentation/Diagrams/ms5-class-diagram.mmd`](Documentation/Diagrams/ms5-class-diagram.mmd) —
   diagramme de classes MS5.
+- [`Documentation/Diagrams/forum-class-diagram.mmd`](Documentation/Diagrams/forum-class-diagram.mmd) —
+  diagramme de classes du forum.
+- [`Documentation/Diagrams/forum-sequence.mmd`](Documentation/Diagrams/forum-sequence.mmd) —
+  séquence de création d'un sujet et d'une réponse.
 - `Backend/vehicle-passport-service/README.md` — guide du backend.
 - `Frontend/README.md` — guide du portail Angular.
 - `../Mecanico-Users/README.md` — service Users, comptes, rôles et administration.
