@@ -369,3 +369,4 @@ Configuration et livrables :
 - `Documentation/Diagrams/forum-class-diagram.mmd` : diagramme de classes.
 - `Documentation/Diagrams/forum-sequence.mmd` : séquence de création/réponse.
 - `Documentation/testing-forum.md` : guide de test visuel.
+- `Documentation/presentation-forum.md` : support de présentation et scénario de démonstration.

@@ -89,6 +89,7 @@ Mecanico/
 │   ├── architecture-forum.md         # MS5 : forum général (catégories, sujets, réponses)
 │   ├── testing-ms5.md                # MS5 : guide de test visuel et API
 │   ├── testing-forum.md              # MS5 : guide de test du forum
+│   ├── presentation-forum.md         # MS5 : support de présentation du forum
 │   ├── Diagrams/ms1-class-diagram.mmd
 │   ├── Diagrams/ms5-class-diagram.mmd
 │   ├── Diagrams/forum-class-diagram.mmd
@@ -307,6 +308,8 @@ Grades : `EXCELLENT ≥ 85`, `GOOD ≥ 70`, `FAIR ≥ 50`, `POOR < 50`.
   de MS5 : démarrage, jeu de données, scénarios par rôle et vérifications Swagger.
 - [`Documentation/testing-forum.md`](Documentation/testing-forum.md) — guide de test du forum :
   catégories, sujets, réponses, permissions et modération.
+- [`Documentation/presentation-forum.md`](Documentation/presentation-forum.md) — support de
+  présentation et scénario de démonstration du forum.
 - [`Documentation/Diagrams/ms5-class-diagram.mmd`](Documentation/Diagrams/ms5-class-diagram.mmd) —
   diagramme de classes MS5.
 - [`Documentation/Diagrams/forum-class-diagram.mmd`](Documentation/Diagrams/forum-class-diagram.mmd) —

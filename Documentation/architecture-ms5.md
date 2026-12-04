@@ -212,4 +212,5 @@ distinct pour permettre une extraction future vers un service dédié.
 
 Documentation complète :
 [`Documentation/architecture-forum.md`](architecture-forum.md). Guide de test :
-[`Documentation/testing-forum.md`](testing-forum.md).
+[`Documentation/testing-forum.md`](testing-forum.md). Support de présentation :
+[`Documentation/presentation-forum.md`](presentation-forum.md).
