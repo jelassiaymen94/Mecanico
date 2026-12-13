@@ -106,6 +106,11 @@ def main():
                  Vector((centre.x, centre.y, 0.7)), 35),
     }
     for name in args.views.split(","):
+        if name.startswith("az"):  # orbit view at mid height: az0 = front (-Y), az90 = right side
+            az = math.radians(float(name[2:]))
+            target = Vector((centre.x, centre.y, centre.z))
+            loc = target + Vector((math.sin(az), -math.cos(az), 0.08)) * extent * 2.6
+            views[name] = (loc, target, 50)
         loc, target, lens = views[name]
         camera(scene, loc, target, lens)
         scene.render.filepath = str((out / f"{name}.png").resolve())
