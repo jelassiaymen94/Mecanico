@@ -1,6 +1,5 @@
 package com.mecanico.review.security;
 
-import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtException;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -34,14 +33,9 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         if (header != null && header.startsWith("Bearer ") && SecurityContextHolder.getContext().getAuthentication() == null) {
             String token = header.substring(7).trim();
             try {
-                Claims claims = jwtService.parse(token);
-                Long userId = Long.valueOf(claims.getSubject());
-                String email = claims.get("email", String.class);
-                String role = claims.get("role", String.class);
-                String name = claims.get("name", String.class);
-                AuthUser principal = new AuthUser(userId, email, role, name);
+                AuthUser principal = jwtService.authenticate(token);
                 UsernamePasswordAuthenticationToken authentication = new UsernamePasswordAuthenticationToken(
-                        principal, null, List.of(new SimpleGrantedAuthority("ROLE_" + role)));
+                        principal, null, List.of(new SimpleGrantedAuthority("ROLE_" + principal.role())));
                 authentication.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
                 SecurityContextHolder.getContext().setAuthentication(authentication);
             } catch (JwtException | IllegalArgumentException ignored) {

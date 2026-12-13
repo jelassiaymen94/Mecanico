@@ -313,6 +313,9 @@ Le seeder crée les avis et le forum de démonstration au premier démarrage
 |---|---|---|
 | `DB_USER` / `DB_PASSWORD` | `mecanico` / `mecanico` | MS1, Users, MS3 |
 | `JWT_SECRET` | secret de développement | **Identique dans tous les services** |
+| `KEYCLOAK_JWK_SET_URI` | *(vide = désactivé)* | Passport, Review — accepte aussi les jetons Keycloak RS256 |
+| `KEYCLOAK_ISSUER_URI` | *(vide)* | Passport, Review — `iss` attendu, ex. `http://localhost:8180/realms/mecanico` |
+| `KEYCLOAK_AUDIENCE` | `mecanico-api` | Passport, Review |
 | `CORS_ORIGINS` | `http://localhost:4200,4201` | Tous |
 | `MONGODB_URI` | `mongodb://localhost:27017/mecanico_review_db` | Review (MS5) |
 | `SEED_DEMO_DATA` | `true` | Tous |

@@ -33,8 +33,8 @@ flowchart LR
 
 ## 2. Flux d'authentification (JWT partagé)
 
-Il n'y a pas encore de Keycloak ni d'API Gateway : le Users service joue le rôle de fournisseur
-d'identité et émet lui-même les JWT HS256.
+Le Users service joue le rôle de fournisseur d'identité et émet lui-même les JWT HS256.
+Les services Passport et Review acceptent **aussi** les jetons Keycloak (voir plus bas).
 
 ```mermaid
 sequenceDiagram
@@ -57,6 +57,31 @@ sequenceDiagram
 - Le portail Vehicle Passport se connecte au Users service (`environment.usersApiBaseUrl`),
   puis envoie le **même** jeton au service Passport.
 - Les deux services refusent une requête sans jeton valide (401) ou avec un rôle insuffisant (403).
+
+### Jetons Keycloak (realm `mecanico`)
+
+Quand `KEYCLOAK_JWK_SET_URI` est défini (c'est le cas dans `docker-compose.yml`), les services
+Passport et Review acceptent en plus les jetons **RS256** émis par Keycloak, sans abandonner les
+jetons HS256 du Users service. Le choix se fait sur l'algorithme de l'en-tête du jeton :
+
+| | Users service | Keycloak |
+|---|---|---|
+| Algorithme | HS256 (`JWT_SECRET`) | RS256 (clés publiques JWKS, cache par `kid`) |
+| Identifiant | `sub` | claim `user_id` (attribut utilisateur, mapper du client `mecanico-frontend`) |
+| Rôle | claim `role` | rôle realm le plus fort : `ADMIN` > `FLEET_MANAGER` > `PROVIDER`, sinon `DRIVER` (`CLIENT`) |
+| Contrôles | signature, expiration | signature, expiration, `iss` = `KEYCLOAK_ISSUER_URI`, `aud` contient `KEYCLOAK_AUDIENCE` |
+
+- Les clés JWKS sont rechargées quand un `kid` inconnu apparaît (rotation), au plus une fois
+  toutes les 30 s ; un jeton signé par une autre clé est refusé.
+- Un jeton Keycloak sans claim `user_id` est refusé : c'est lui qui relie le compte Keycloak aux
+  données métier (propriétaire d'un véhicule, auteur d'un avis).
+- Obtenir un jeton de test (flux « direct access grant » activé sur `mecanico-frontend`) :
+
+```bash
+curl -s -X POST http://localhost:8180/realms/mecanico/protocol/openid-connect/token \
+  -d grant_type=password -d client_id=mecanico-frontend \
+  -d username=fleet@mecanico.tn -d 'password=Password123!'
+```
 
 ## 3. Modèle de données MS1
 
@@ -191,6 +216,9 @@ Variables d'environnement principales du service Passport :
 |---|---|---|
 | `DB_USER` / `DB_PASSWORD` | `mecanico` / `mecanico` | Connexion MySQL |
 | `JWT_SECRET` | secret de développement partagé | Validation des jetons du Users service |
+| `KEYCLOAK_JWK_SET_URI` | *(vide = désactivé)* | Clés publiques Keycloak ; active les jetons RS256 |
+| `KEYCLOAK_ISSUER_URI` | *(vide)* | `iss` attendu des jetons Keycloak |
+| `KEYCLOAK_AUDIENCE` | `mecanico-api` | Audience attendue des jetons Keycloak |
 | `CORS_ORIGINS` | `http://localhost:4200,4201` | Origines autorisées |
 | `SCHEDULER_ENABLED` | `true` | Active le scan quotidien |
 | `DOCUMENT_SCAN_CRON` | `0 0 8 * * *` | Expression cron du scan |

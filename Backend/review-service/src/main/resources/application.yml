@@ -23,6 +23,12 @@ mecanico:
     jwt:
       # Must be the same secret as mecanico-user-service (same as MS1).
       secret: ${JWT_SECRET:mecanico-dev-secret-key-change-me-please-0123456789-abcdef}
+    keycloak:
+      # Optional: also accept RS256 tokens from the Keycloak realm "mecanico".
+      # Disabled while KEYCLOAK_JWK_SET_URI is empty (docker-compose sets both URIs).
+      issuer-uri: ${KEYCLOAK_ISSUER_URI:}
+      jwk-set-uri: ${KEYCLOAK_JWK_SET_URI:}
+      audience: ${KEYCLOAK_AUDIENCE:mecanico-api}
   cors:
     allowed-origins: ${CORS_ORIGINS:http://localhost:4200,http://localhost:4201,http://127.0.0.1:4200,http://127.0.0.1:4201}
   reviews:
