@@ -117,7 +117,17 @@ export function buildCafeScene(scene: THREE.Scene, world: CafeWorld, kit: Kit, b
 
   // ---- Walls ----------------------------------------------------------------
   const zellige = zelligeTexture();
-  for (const w of def.walls) buildWall(scene, w, def.wallHeight, zellige);
+  for (const w of def.walls) {
+    const before = scene.children.length;
+    buildWall(scene, w, def.wallHeight, zellige);
+    // Tag full-height wall parts with their (horizontal) normal so the engine can fade
+    // the ones that come between a rotated camera and the room.
+    if (w.style === 'full') {
+      const len = Math.hypot(w.to.x - w.from.x, w.to.z - w.from.z) || 1;
+      const normal = { x: -(w.to.z - w.from.z) / len, z: (w.to.x - w.from.x) / len };
+      for (const o of scene.children.slice(before)) o.userData.wallNormal = normal;
+    }
+  }
 
   // ---- Furniture --------------------------------------------------------------
   for (const item of def.furniture) {

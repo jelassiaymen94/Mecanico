@@ -136,9 +136,27 @@ export function CafePage({ name, look }: { name: string; look: AvatarLook }) {
             <p>
               <kbd>Scroll</kbd> Zoom
             </p>
+            <p>
+              <kbd>Middle drag</kbd> Rotate camera
+            </p>
+            <p>
+              <kbd>Right drag</kbd> Pan (free camera)
+            </p>
+            <p>
+              <kbd>C</kbd> Follow / free camera
+            </p>
           </div>
         )}
         {ui.mapOpen && status && <MiniMap world={world} status={status} />}
+        <button
+          className="card icon-btn"
+          aria-label={ui.freeCam ? 'Free camera (C): click to follow your character' : 'Following your character (C): click for free camera'}
+          title={ui.freeCam ? 'Free camera · click to follow (C)' : 'Following · click for free camera (C)'}
+          aria-pressed={ui.freeCam}
+          onClick={() => actions.toggleUi('freeCam')}
+        >
+          <Icon name={ui.freeCam ? 'camera' : 'follow'} />
+        </button>
         <button className="card icon-btn" aria-label={ui.mapOpen ? 'Hide map' : 'Show map'} onClick={() => actions.toggleUi('mapOpen')}>
           <Icon name="map" />
         </button>

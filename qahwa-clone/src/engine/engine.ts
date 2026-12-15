@@ -61,7 +61,15 @@ const LAPTOP_CLEARANCE = 0.4;
 /** Materials at least this metallic get the reflection map, at this strength. */
 const METAL_THRESHOLD = 0.3;
 const METAL_ENV_INTENSITY = 0.8;
-const CAM_DIR = new THREE.Vector3(1, 1, 1).normalize();
+/** Camera distance from its target (orthographic, so this only affects clipping). */
+const CAM_DIST = 60;
+/** Default orbit: looking along −(1, 1, 1), the classic isometric view. */
+const CAM_YAW0 = Math.PI / 4;
+const CAM_PITCH0 = Math.asin(1 / Math.sqrt(3));
+const CAM_PITCH_MIN = 0.2;
+const CAM_PITCH_MAX = 1.4;
+/** Opacity of a tall wall that stands between a rotated camera and the room. */
+const WALL_FADE = 0.15;
 /** Seat surface heights per seat kind (metres), as in the original. */
 const SEAT_HEIGHT: Record<SeatKind, number> = {
   chair: D.chairSeatHeight,
@@ -113,6 +121,13 @@ export class Engine {
   private viewHeight = 13;
   private desiredViewHeight = 13;
   private camTarget = new THREE.Vector3();
+  /** Orbit around camTarget: azimuth (camera sits towards +sin/+cos) and elevation, radians. */
+  private camYaw = CAM_YAW0;
+  private camPitch = CAM_PITCH0;
+  /** Middle-drag orbits, right-drag pans. */
+  private camDrag: { mode: 'orbit' | 'pan'; id: number; x: number; y: number } | null = null;
+  /** Tall wall parts that fade out when they block the view. */
+  private fadeWalls: { mats: THREE.Material[]; nx: number; nz: number; cx: number; cz: number; opacity: number }[] = [];
   private sun = new THREE.DirectionalLight(0xffe1b5, 2.4);
   /** Reflection map for metallic materials only (see applyMetalEnvironment). */
   private metalEnv: THREE.Texture | null = null;
@@ -204,6 +219,16 @@ export class Engine {
       if (o.name !== 'laptop') return;
       const v = o.getWorldPosition(new THREE.Vector3());
       this.staticLaptops.push({ x: v.x, z: v.z });
+    });
+    this.scene.traverse((o) => {
+      const n = o.userData.wallNormal as Vec2 | undefined;
+      const mesh = o as THREE.Mesh;
+      if (!n || !mesh.isMesh) return;
+      // Own materials, so fading one wall doesn't fade every wall sharing the plaster.
+      const mats = (Array.isArray(mesh.material) ? mesh.material : [mesh.material]).map((m) => m.clone());
+      mesh.material = Array.isArray(mesh.material) ? mats : mats[0];
+      const c = mesh.getWorldPosition(new THREE.Vector3());
+      this.fadeWalls.push({ mats, nx: n.x, nz: n.z, cx: c.x, cz: c.z, opacity: 1 });
     });
     const probe = this.kit.instance('laptop');
     if (probe) {
@@ -309,6 +334,7 @@ export class Engine {
     } else if (!e.repeat) {
       if (k === 'KeyE' || k === 'Enter') this.interact();
       else if (k === 'KeyQ') actions.toggleUi('orderOpen', true);
+      else if (k === 'KeyC') actions.toggleUi('freeCam');
       else if (k === 'Equal' || k === 'NumpadAdd') this.zoom(1 / 1.15);
       else if (k === 'Minus' || k === 'NumpadSubtract') this.zoom(1.15);
     }
@@ -320,7 +346,14 @@ export class Engine {
     if (!this.paused) this.zoom(Math.exp(Math.sign(e.deltaY) * Math.min(Math.abs(e.deltaY), 100) * 0.0015));
   };
   private onPointerDown = (e: PointerEvent) => {
-    if (this.paused || e.button !== 0) return;
+    if (this.paused) return;
+    if (e.button === 1 || e.button === 2) {
+      e.preventDefault();
+      this.camDrag = { mode: e.button === 1 ? 'orbit' : 'pan', id: e.pointerId, x: e.clientX, y: e.clientY };
+      this.canvas.setPointerCapture(e.pointerId);
+      return;
+    }
+    if (e.button !== 0) return;
     const r = this.canvas.getBoundingClientRect();
     const ndc = new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
     this.raycaster.setFromCamera(ndc, this.camera);
@@ -328,7 +361,67 @@ export class Engine {
     if (!this.raycaster.ray.intersectPlane(this.groundPlane, hit)) return;
     this.clickAt({ x: hit.x, z: hit.z });
   };
+  private onPointerMove = (e: PointerEvent) => {
+    const d = this.camDrag;
+    if (!d || e.pointerId !== d.id) return;
+    const dx = e.clientX - d.x;
+    const dy = e.clientY - d.y;
+    d.x = e.clientX;
+    d.y = e.clientY;
+    if (d.mode === 'orbit') {
+      this.camYaw -= dx * 0.008;
+      this.camPitch = Math.min(CAM_PITCH_MAX, Math.max(CAM_PITCH_MIN, this.camPitch + dy * 0.005));
+    } else {
+      // Grabbing the floor lets go of the player.
+      if (!getState().ui.freeCam) actions.toggleUi('freeCam', true);
+      const s = this.viewHeight / Math.max(1, this.canvas.clientHeight); // world units per pixel
+      this.panCamera(-dx * s, (dy * s) / Math.sin(this.camPitch));
+    }
+  };
+  private onPointerUp = (e: PointerEvent) => {
+    if (!this.camDrag || e.pointerId !== this.camDrag.id) return;
+    this.camDrag = null;
+    if (this.canvas.hasPointerCapture(e.pointerId)) this.canvas.releasePointerCapture(e.pointerId);
+  };
+  /** No context menu on right-drag, no browser autoscroll on middle-click. */
+  private onContextMenu = (e: Event) => e.preventDefault();
+  private onMouseDown = (e: MouseEvent) => {
+    if (e.button === 1) e.preventDefault();
+  };
   private onResize = () => this.resize();
+
+  /** Fade tall walls on the camera's side of the view target that face the camera. */
+  private updateWallFade(dt: number) {
+    const cx = Math.sin(this.camYaw);
+    const cz = Math.cos(this.camYaw);
+    const k = Math.min(1, dt * 8);
+    for (const w of this.fadeWalls) {
+      const side = (w.cx - this.camTarget.x) * cx + (w.cz - this.camTarget.z) * cz;
+      const goal = side > 0.5 && Math.abs(w.nx * cx + w.nz * cz) > 0.3 ? WALL_FADE : 1;
+      if (w.opacity === goal) continue;
+      w.opacity += (goal - w.opacity) * k;
+      if (Math.abs(goal - w.opacity) < 0.01) w.opacity = goal;
+      const see = w.opacity < 1;
+      for (const m of w.mats) {
+        if (m.transparent !== see) {
+          m.transparent = see;
+          m.depthWrite = !see;
+          m.needsUpdate = true;
+        }
+        m.opacity = w.opacity;
+      }
+    }
+  }
+
+  /** Move the camera target along the ground: `right` across the screen, `forward` into it. */
+  private panCamera(right: number, forward: number) {
+    const sy = Math.sin(this.camYaw);
+    const cy = Math.cos(this.camYaw);
+    const t = this.camTarget;
+    const m = 4; // let the view drift a little past the walls, not off into the void
+    t.x = Math.min(this.world.def.width + m, Math.max(-m, t.x + cy * right - sy * forward));
+    t.z = Math.min(this.world.def.depth + m, Math.max(-m, t.z - sy * right - cy * forward));
+  }
 
   private bindInput() {
     window.addEventListener('keydown', this.onKeyDown);
@@ -337,6 +430,11 @@ export class Engine {
     window.addEventListener('resize', this.onResize);
     this.canvas.addEventListener('wheel', this.onWheel, { passive: false });
     this.canvas.addEventListener('pointerdown', this.onPointerDown);
+    this.canvas.addEventListener('pointermove', this.onPointerMove);
+    this.canvas.addEventListener('pointerup', this.onPointerUp);
+    this.canvas.addEventListener('pointercancel', this.onPointerUp);
+    this.canvas.addEventListener('contextmenu', this.onContextMenu);
+    this.canvas.addEventListener('mousedown', this.onMouseDown);
   }
 
   setPaused(p: boolean) {
@@ -563,12 +661,21 @@ export class Engine {
     if (this.keys.has('KeyS') || this.keys.has('ArrowDown')) iz += 1;
     if (this.keys.has('KeyA') || this.keys.has('ArrowLeft')) ix -= 1;
     if (this.keys.has('KeyD') || this.keys.has('ArrowRight')) ix += 1;
+    if ((ix || iz) && getState().ui.freeCam) {
+      // Free camera: the keys fly the camera; the player still walks by clicking.
+      const n = Math.hypot(ix, iz);
+      const step = this.viewHeight * 0.7 * dt;
+      this.panCamera((ix / n) * step, (-iz / n) * step);
+      ix = iz = 0;
+    }
     let moving = false;
     if (ix || iz) {
       if (this.seated) this.standUp();
       p.path = [];
-      // Screen-relative: up = world (-1,-1) diagonal, right = (1,-1).
-      const dir = { x: (ix + iz) / Math.SQRT2, z: (iz - ix) / Math.SQRT2 };
+      // Relative to the view: right = (cos yaw, −sin yaw), up the screen = (−sin yaw, −cos yaw).
+      const sy = Math.sin(this.camYaw);
+      const cy = Math.cos(this.camYaw);
+      const dir = { x: ix * cy + iz * sy, z: iz * cy - ix * sy };
       moving = this.moveWalker(p, dir, dt, true);
     } else if (!this.seated) moving = this.followPath(p, dt, true);
 
@@ -855,11 +962,17 @@ export class Engine {
     const t = performance.now() / 1000;
     for (const w of this.parts.water) w.position.y = Math.sin(t * 2) * 0.004;
 
-    // Camera follow + zoom easing.
+    // Camera: follow the player (unless free), orbit at yaw/pitch, zoom easing.
     const p = this.player.pos;
-    this.camTarget.lerp(new THREE.Vector3(p.x, 0, p.z), Math.min(1, dt * 4));
-    this.camera.position.copy(this.camTarget).addScaledVector(CAM_DIR, 60);
+    if (!getState().ui.freeCam) this.camTarget.lerp(new THREE.Vector3(p.x, 0, p.z), Math.min(1, dt * 4));
+    const cp = Math.cos(this.camPitch);
+    this.camera.position.set(
+      this.camTarget.x + Math.sin(this.camYaw) * cp * CAM_DIST,
+      this.camTarget.y + Math.sin(this.camPitch) * CAM_DIST,
+      this.camTarget.z + Math.cos(this.camYaw) * cp * CAM_DIST,
+    );
     this.camera.lookAt(this.camTarget);
+    this.updateWallFade(dt);
     if (Math.abs(this.viewHeight - this.desiredViewHeight) > 0.01) {
       this.viewHeight += (this.desiredViewHeight - this.viewHeight) * Math.min(1, dt * 8);
       this.applyProjection();
@@ -908,6 +1021,11 @@ export class Engine {
     window.removeEventListener('resize', this.onResize);
     this.canvas.removeEventListener('wheel', this.onWheel);
     this.canvas.removeEventListener('pointerdown', this.onPointerDown);
+    this.canvas.removeEventListener('pointermove', this.onPointerMove);
+    this.canvas.removeEventListener('pointerup', this.onPointerUp);
+    this.canvas.removeEventListener('pointercancel', this.onPointerUp);
+    this.canvas.removeEventListener('contextmenu', this.onContextMenu);
+    this.canvas.removeEventListener('mousedown', this.onMouseDown);
     this.renderer.dispose();
   }
 }

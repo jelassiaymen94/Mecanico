@@ -43,7 +43,8 @@ export interface AppState {
   orders: Order[];
   chat: ChatMessage[];
   settings: { ambient: boolean; showHints: boolean; tourDone: boolean; showFocusStatus: boolean };
-  ui: { chatOpen: boolean; mapOpen: boolean; focusOpen: boolean; orderOpen: boolean; settingsOpen: boolean; peopleOpen: boolean };
+  /** `freeCam`: the camera roams on its own instead of following the player. */
+  ui: { chatOpen: boolean; mapOpen: boolean; focusOpen: boolean; orderOpen: boolean; settingsOpen: boolean; peopleOpen: boolean; freeCam: boolean };
   toast: { id: number; text: string } | null;
 }
 
@@ -60,7 +61,7 @@ const initial: AppState = {
   orders: [],
   chat: [],
   settings: { ambient: false, showHints: true, tourDone: false, showFocusStatus: true },
-  ui: { chatOpen: false, mapOpen: false, focusOpen: false, orderOpen: false, settingsOpen: false, peopleOpen: false },
+  ui: { chatOpen: false, mapOpen: false, focusOpen: false, orderOpen: false, settingsOpen: false, peopleOpen: false, freeCam: false },
   toast: null,
 };
 
