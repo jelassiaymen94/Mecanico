@@ -119,7 +119,7 @@ export function buildCafeScene(scene: THREE.Scene, world: CafeWorld, kit: Kit, b
   const zellige = zelligeTexture();
   for (const w of def.walls) {
     const before = scene.children.length;
-    buildWall(scene, w, def.wallHeight, zellige);
+    buildWall(scene, w, def.wallHeight, zellige, { x: def.width / 2, z: def.depth / 2 });
     // Tag full-height wall parts with their (horizontal) normal so the engine can fade
     // the ones that come between a rotated camera and the room.
     if (w.style === 'full') {
@@ -141,7 +141,7 @@ export function buildCafeScene(scene: THREE.Scene, world: CafeWorld, kit: Kit, b
   return parts;
 }
 
-function buildWall(scene: THREE.Scene, wall: Wall, height: number, zellige: THREE.Texture) {
+function buildWall(scene: THREE.Scene, wall: Wall, height: number, zellige: THREE.Texture, centre: { x: number; z: number }) {
   const dx = wall.to.x - wall.from.x;
   const dz = wall.to.z - wall.from.z;
   const len = Math.hypot(dx, dz);
@@ -149,13 +149,19 @@ function buildWall(scene: THREE.Scene, wall: Wall, height: number, zellige: THRE
   const uz = dz / len;
   const full = wall.style === 'full';
   const h = full ? height : LOW_WALL_H;
-  // Walls sit just outside the room: push along the outward normal.
-  const nx = -uz;
-  const nz = ux;
-  const outward = wall.from.x === 0 && wall.to.x === 0 ? -1 : wall.from.z === 0 && wall.to.z === 0 ? 1 : 1;
-  const offX = (nx * WALL_T * outward) / 2 - (wall.from.z === 0 && wall.to.z === 0 ? 0 : 0);
-  const offZ = (nz * WALL_T * outward) / 2;
-  const sign = wall.from.z === 0 && wall.to.z === 0 ? -1 : wall.from.x === 0 && wall.to.x === 0 ? 1 : 1;
+  // The wall line is the room's edge and the wall sits just outside it, so the inner face is
+  // flush with the line (wall-mounted things like the whiteboard hang on it). Outward = away from
+  // the room's centre.
+  let nx = -uz;
+  let nz = ux;
+  if (nx * ((wall.from.x + wall.to.x) / 2 - centre.x) + nz * ((wall.from.z + wall.to.z) / 2 - centre.z) < 0) {
+    nx = -nx;
+    nz = -nz;
+  }
+  const offX = (nx * WALL_T) / 2;
+  const offZ = (nz * WALL_T) / 2;
+  /** Faces the room: a plane's +Z normal turned to point inward. */
+  const inwardYaw = Math.atan2(-nx, -nz);
 
   const wallMat = full ? MATS.plaster : new THREE.MeshStandardMaterial({ color: 0xf1e8d8, roughness: 0.95 });
   const segment = (a: number, b: number, y0: number, y1: number, withZellige: boolean) => {
@@ -163,7 +169,7 @@ function buildWall(scene: THREE.Scene, wall: Wall, height: number, zellige: THRE
     const mid = (a + b) / 2;
     const geo = new THREE.BoxGeometry(b - a, y1 - y0, WALL_T);
     const m = new THREE.Mesh(geo, wallMat);
-    m.position.set(wall.from.x + ux * mid + offX * sign, (y0 + y1) / 2, wall.from.z + uz * mid + offZ * sign);
+    m.position.set(wall.from.x + ux * mid + offX, (y0 + y1) / 2, wall.from.z + uz * mid + offZ);
     m.rotation.y = -Math.atan2(uz, ux);
     m.castShadow = m.receiveShadow = true;
     scene.add(m);
@@ -173,13 +179,9 @@ function buildWall(scene: THREE.Scene, wall: Wall, height: number, zellige: THRE
       tex.repeat.set((b - a) / 0.5, 2);
       const zh = Math.min(1.0, y1);
       const z = new THREE.Mesh(new THREE.PlaneGeometry(b - a, zh), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.5 }));
-      // Inner face of the wall: towards the room.
-      const inX = sign * offX * -1;
-      const inZ = sign * offZ * -1;
-      z.position.set(wall.from.x + ux * mid + inX * 0.02, zh / 2, wall.from.z + uz * mid + inZ * 0.02);
-      z.rotation.y = -Math.atan2(uz, ux) + (wall.from.x === 0 && wall.to.x === 0 ? Math.PI : 0);
-      if (wall.from.z === 0 && wall.to.z === 0) z.rotation.y = 0;
-      if (wall.from.x === 0 && wall.to.x === 0) z.rotation.y = Math.PI / 2;
+      // On the inner face of the wall, a hair into the room.
+      z.position.set(wall.from.x + ux * mid - nx * 0.002, zh / 2, wall.from.z + uz * mid - nz * 0.002);
+      z.rotation.y = inwardYaw;
       z.receiveShadow = true;
       scene.add(z);
     }
@@ -201,7 +203,7 @@ function buildWall(scene: THREE.Scene, wall: Wall, height: number, zellige: THRE
       );
       const mid = o.offset;
       glass.position.set(wall.from.x + ux * mid, (WINDOW.sill + WINDOW.top) / 2, wall.from.z + uz * mid);
-      glass.rotation.y = wall.from.x === 0 && wall.to.x === 0 ? Math.PI / 2 : 0;
+      glass.rotation.y = inwardYaw;
       scene.add(glass);
       const arch = new THREE.Mesh(new THREE.TorusGeometry(o.width / 2, 0.06, 6, 20, Math.PI), MATS.brass);
       arch.position.set(wall.from.x + ux * mid, WINDOW.top - o.width / 2 + 0.02, wall.from.z + uz * mid);
