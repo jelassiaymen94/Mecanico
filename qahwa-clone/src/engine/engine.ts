@@ -39,6 +39,13 @@ const SIPS_PER_DRINK = 6;
 const BITES_PER_SNACK = 4;
 /** Seconds between automatic sips (min, random extra). */
 const SIP_GAP: [number, number] = [6, 5];
+/** While working through a focus session the cup waits on the table: seconds between sip breaks. */
+const FOCUS_SIP_GAP: [number, number] = [30, 30];
+/** Seconds before the first sip break after an order arrives mid-focus. */
+const FOCUS_FIRST_SIP = 8;
+/** A sip break: reach for the cup, take one sip, hold it a moment, put it back (seconds). */
+const BREAK_REACH = 0.6;
+const BREAK_SETTLE = 0.4;
 /** Share of seated regulars that nurse a glass of tea. */
 const REGULAR_TEA_SHARE = 0.6;
 
@@ -132,6 +139,12 @@ export class Engine {
   private consuming: { item: MenuItem; style: HoldStyle; left: number; total: number; nextAt: number } | null = null;
   /** The player's cup while it is set down on the table. */
   private parked: THREE.Object3D | null = null;
+  /** A one-sip pause from typing; `at` is when the current phase ends (performance.now()). */
+  private sipBreak: { phase: 'reach' | 'sip' | 'settle'; at: number } | null = null;
+  /** Toasts held back until the focus session is over, so they don't interrupt it. */
+  private laterToasts: string[] = [];
+  /** Half the kit laptop's width, measured once loaded; the cup goes just beyond it. */
+  private laptopHalfWidth = 0.17;
   private qahwaji!: Walker;
   private qState: 'idle' | 'brewing' | 'delivering' | 'returning' = 'idle';
   private activeOrder: string | null = null;
@@ -192,6 +205,11 @@ export class Engine {
       const v = o.getWorldPosition(new THREE.Vector3());
       this.staticLaptops.push({ x: v.x, z: v.z });
     });
+    const probe = this.kit.instance('laptop');
+    if (probe) {
+      const size = new THREE.Box3().setFromObject(probe).getSize(new THREE.Vector3());
+      this.laptopHalfWidth = Math.max(size.x, size.z) / 2;
+    }
     this.applyMetalEnvironment(this.scene);
     for (const d of this.world.doors) {
       this.doorOpen.set(d.id, false);
@@ -446,7 +464,8 @@ export class Engine {
     const laptop = this.kit.instance('laptop');
     if (!laptop) return;
     laptop.position.set(x, seat.surface.height, z);
-    laptop.rotation.y = seat.facing; // the kit laptop's screen faces the sitter at this heading
+    // The kit laptop's screen faces its local −Z, so turn it half way round to face the sitter.
+    laptop.rotation.y = seat.facing + Math.PI;
     this.scene.add(laptop);
     this.seatLaptops.set(a, laptop);
   }
@@ -588,19 +607,37 @@ export class Engine {
     if (this.consuming) this.finishConsuming(false);
     const style: HoldStyle = item.kind === 'snack' ? 'food' : 'drink';
     const total = style === 'food' ? BITES_PER_SNACK : SIPS_PER_DRINK;
-    this.player.avatar.hold(obj, style);
-    this.consuming = { item, style, left: total, total, nextAt: performance.now() + 1800 };
+    const working = this.working;
+    this.consuming = { item, style, left: total, total, nextAt: performance.now() + (working ? FOCUS_FIRST_SIP : 1.8) * 1000 };
+    // Mid-focus the order goes on the table beside the laptop, so typing carries on.
+    if (working) this.parkOnTable(obj);
+    else this.player.avatar.hold(obj, style);
     this.emitHolding();
   }
 
-  /** Take a sip (or bite) right now, if the hand is free to. */
-  sipNow() {
-    if (this.consuming && !this.parked) this.takeSip();
+  /** Seated at a table or desk and typing through a focus session. */
+  private get working() {
+    return !!this.seated?.surface && this.player.avatar.currentName === 'type';
   }
 
-  private takeSip() {
+  private parkOnTable(obj: THREE.Object3D) {
+    if (!this.seated) return;
+    obj.position.copy(this.tableSpot(this.seated));
+    obj.rotation.set(0, 0, 0);
+    this.scene.add(obj);
+    this.parked = obj;
+  }
+
+  /** Take a sip (or bite) right now; while working that means a short break from typing. */
+  sipNow() {
+    if (!this.consuming || this.sipBreak) return;
+    if (this.parked) this.consuming.nextAt = 0; // updateConsuming starts the break next frame
+    else this.takeSip();
+  }
+
+  private takeSip(): boolean {
     const c = this.consuming;
-    if (!c) return;
+    if (!c) return false;
     const started = this.player.avatar.sip(() => {
       if (this.consuming !== c) return;
       c.left -= 1;
@@ -611,11 +648,14 @@ export class Engine {
       }
       if (c.left <= 0) this.finishConsuming(true);
       else {
-        c.nextAt = performance.now() + (SIP_GAP[0] + Math.random() * SIP_GAP[1]) * 1000;
+        const gap = this.working ? FOCUS_SIP_GAP : SIP_GAP;
+        c.nextAt = performance.now() + (gap[0] + Math.random() * gap[1]) * 1000;
+        if (this.sipBreak?.phase === 'sip') this.sipBreak = { phase: 'settle', at: performance.now() + BREAK_SETTLE * 1000 };
         this.emitHolding();
       }
     });
     if (started) this.emitHolding();
+    return started;
   }
 
   private finishConsuming(finished: boolean) {
@@ -624,6 +664,7 @@ export class Engine {
     const obj = this.player.avatar.hold(null) ?? this.parked;
     this.parked = null;
     this.consuming = null;
+    this.sipBreak = null;
     obj?.removeFromParent();
     // Empty glasses are left on the table; finished snacks are gone.
     if (obj && c.style === 'drink' && this.seated?.surface) {
@@ -633,40 +674,74 @@ export class Engine {
       this.servedItems.push(obj);
       if (this.servedItems.length > 4) this.servedItems.shift()?.removeFromParent();
     }
-    if (finished) actions.toast(c.style === 'drink' ? `You finished your ${c.item.name.en.toLowerCase()}. Bssaha!` : `That ${c.item.name.en.toLowerCase()} was delicious. Bssaha!`);
+    if (finished) {
+      const msg = c.style === 'drink' ? `You finished your ${c.item.name.en.toLowerCase()}. Bssaha!` : `That ${c.item.name.en.toLowerCase()} was delicious. Bssaha!`;
+      if (getState().focus) this.laterToasts.push(msg);
+      else actions.toast(msg);
+    }
     this.emitHolding();
   }
 
-  /** Where a cup goes on the table in front of a seat (world space). */
+  /** Where the player's cup goes on the table: to the sitter's right, clear of any laptop there. */
   private tableSpot(seat: Seat) {
     const reach = seat.surface?.reach ?? 0.4;
-    const side = 0.16; // to the right hand side of the sitter
     const fx = Math.sin(seat.facing);
     const fz = Math.cos(seat.facing);
-    return new THREE.Vector3(seat.x + fx * reach - fz * side, seat.surface?.height ?? 0.5, seat.z + fz * reach + fx * side);
+    const front = { x: seat.x + fx * reach, z: seat.z + fz * reach };
+    // The sitter's right is (-fz, fx).
+    let side = 0.16;
+    const own = this.seatLaptops.get(this.player.avatar)?.position;
+    const laptop = own ?? this.staticLaptops.find((l) => Math.hypot(l.x - front.x, l.z - front.z) < LAPTOP_CLEARANCE);
+    if (laptop) {
+      const laptopSide = (laptop.x - seat.x) * -fz + (laptop.z - seat.z) * fx;
+      side = Math.max(side, laptopSide + this.laptopHalfWidth + 0.07);
+    }
+    return new THREE.Vector3(front.x - fz * side, seat.surface?.height ?? 0.5, front.z + fx * side);
   }
 
   private updateConsuming() {
+    if (!getState().focus && this.laterToasts.length) {
+      for (const msg of this.laterToasts) actions.toast(msg);
+      this.laterToasts = [];
+    }
     const c = this.consuming;
     if (!c) return;
     const now = performance.now();
-    const typing = this.player.avatar.currentName === 'type' && !!this.seated?.surface;
-    if (typing && !this.parked && !this.player.avatar.sipping) {
-      // Put the cup down to type with both hands.
-      const obj = this.player.avatar.hold(null);
-      if (obj && this.seated) {
-        obj.position.copy(this.tableSpot(this.seated));
-        this.scene.add(obj);
-        this.parked = obj;
+    const av = this.player.avatar;
+    if (!this.working) {
+      // Not working (any more): pick the cup back up and carry on at the normal pace.
+      this.sipBreak = null;
+      if (this.parked) {
+        av.hold(this.parked, c.style);
+        this.parked = null;
+        c.nextAt = now + 1500;
         this.emitHolding();
       }
-    } else if (!typing && this.parked) {
-      this.player.avatar.hold(this.parked, c.style);
-      this.parked = null;
-      c.nextAt = now + 1500;
+      if (!av.sipping && now >= c.nextAt) this.takeSip();
+      return;
+    }
+    // Working: the cup waits on the table; now and then pause, take one sip and put it back.
+    const b = this.sipBreak;
+    if (!b) {
+      if (!this.parked && !av.sipping) {
+        const obj = av.hold(null);
+        if (obj) this.parkOnTable(obj);
+        this.emitHolding();
+      } else if (this.parked && now >= c.nextAt) {
+        av.hold(this.parked, c.style);
+        this.parked = null;
+        this.sipBreak = { phase: 'reach', at: now + BREAK_REACH * 1000 };
+        this.emitHolding();
+      }
+    } else if (b.phase === 'reach' && now >= b.at) {
+      b.phase = 'sip';
+      if (!this.takeSip()) this.sipBreak = { phase: 'settle', at: now };
+    } else if (b.phase === 'settle' && now >= b.at) {
+      this.sipBreak = null;
+      const obj = av.hold(null);
+      if (obj) this.parkOnTable(obj);
       this.emitHolding();
     }
-    if (!this.parked && !this.player.avatar.sipping && now >= c.nextAt) this.takeSip();
   }
 
   private emitHolding() {

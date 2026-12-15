@@ -156,7 +156,8 @@ export function CafePage({ name, look }: { name: string; look: AvatarLook }) {
 
 function HeldCard({ held, onSip }: { held: HeldStatus; onSip: () => void }) {
   const taken = held.total - held.left;
-  const label = held.parked ? 'On the table' : held.sipping ? (held.verb === 'sip' ? 'Sipping…' : 'Munching…') : `${held.left} ${held.verb}${held.left === 1 ? '' : 's'} left`;
+  const left = `${held.left} ${held.verb}${held.left === 1 ? '' : 's'} left`;
+  const label = held.sipping ? (held.verb === 'sip' ? 'Sipping…' : 'Munching…') : held.parked ? `On the table · ${left}` : left;
   return (
     <div className="card held" aria-live="polite">
       <img src={held.image} alt="" />
@@ -167,7 +168,7 @@ function HeldCard({ held, onSip }: { held: HeldStatus; onSip: () => void }) {
           <i style={{ width: `${(100 * (held.total - taken)) / held.total}%` }} />
         </span>
       </div>
-      <button className="secondary" onClick={onSip} disabled={held.sipping || held.parked}>
+      <button className="secondary" onClick={onSip} disabled={held.sipping}>
         {held.verb === 'sip' ? 'Sip' : 'Bite'}
       </button>
     </div>
