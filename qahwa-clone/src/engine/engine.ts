@@ -1,11 +1,12 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-import { lookFromName, MENU_BY_ID, type AvatarLook, type MenuItem } from '../data/catalog';
+import { lookFromName, MENU, MENU_BY_ID, type AvatarLook, type MenuItem } from '../data/catalog';
 import { actions, getState, subscribe, type Order } from '../state/store';
 import { wrapAngle } from '../world/build';
 import { DIMS as D } from '../world/dims';
 import type { CafeWorld, Collider, Door, Seat, SeatKind, Vec2 } from '../world/types';
 import { Avatar, type AnimName, type HoldStyle } from './avatar';
+import { buildMenuModel } from './menuModels';
 import { ASSETS, Kit, loadGltf } from './kit';
 import { hits, NavGrid } from './pathfinding';
 import { hash01 } from './furniture';
@@ -196,9 +197,12 @@ export class Engine {
       this.placeSeated(a, seat, r.anim);
       this.scene.add(a.root);
       const regular = { name: r.name, avatar: a, seat, nextSip: performance.now() + 3000 + hash01(r.name) * 9000 };
-      // Seated (not typing) regulars sometimes nurse a glass of tea.
+      // Seated (not typing) regulars sometimes nurse a drink; mint tea is the house favourite.
       if (r.anim !== 'type' && hash01(r.name + ':tea') < REGULAR_TEA_SHARE) {
-        const glass = this.makeHeldItem(undefined);
+        const drinks = MENU.filter((m) => m.kind === 'drink');
+        const pick = hash01(r.name + ':drink');
+        const drink = pick < 0.5 ? MENU_BY_ID.get('atay') : drinks[Math.floor(pick * drinks.length)];
+        const glass = this.makeHeldItem(drink);
         if (glass) a.hold(glass, 'drink');
       }
       this.regulars.push(regular);
@@ -499,23 +503,9 @@ export class Engine {
 
   // ---------------------------------------------------------------- drinking
 
-  /** Something to hold: a tea glass for drinks (kit model), a pastry for snacks. */
+  /** The item as held in the hand: its own cup / glass for drinks, a single piece for snacks. */
   private makeHeldItem(item: MenuItem | undefined): THREE.Object3D | null {
-    if (item?.kind === 'snack') {
-      const g = new THREE.Group();
-      const pastry = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.045, 0.05, 0.022, 16),
-        new THREE.MeshStandardMaterial({ color: 0xc98a3d, roughness: 0.7 }),
-      );
-      pastry.rotation.x = Math.PI / 2.4; // held up, facing the eater
-      pastry.position.z = 0.02;
-      pastry.castShadow = true;
-      g.add(pastry);
-      return g;
-    }
-    const glass = this.kit.instance('tea_glass');
-    glass?.traverse((m) => (m.castShadow = true));
-    return glass;
+    return item ? buildMenuModel(item.id, { inHand: true }) : null;
   }
 
   private startConsuming(item: MenuItem, obj: THREE.Object3D) {

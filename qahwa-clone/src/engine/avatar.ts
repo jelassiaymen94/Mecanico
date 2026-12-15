@@ -395,7 +395,7 @@ export class Avatar {
     toRoot(arm.hand, this.holder.position)
       .addScaledVector(fingers, WRIST_TO_PALM)
       .addScaledVector(palm, PALM_TO_CENTRE)
-      .add(_t3.set(0, -HELD_HALF_HEIGHT, 0));
+      .add(_t3.set(0, -((this.held?.userData.halfHeight as number | undefined) ?? HELD_HALF_HEIGHT), 0));
     const tilt = this.heldStyle === 'drink' ? 1.0 : 0.25;
     this.holder.rotation.set(-tilt * sip, 0, 0);
     this.holder.visible = !!this.held;
