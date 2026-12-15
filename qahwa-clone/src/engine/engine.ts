@@ -49,6 +49,8 @@ const START_PACE = 0.4;
 const PACE_EASE = 9;
 /** Door leaves swing 95 degrees when fully open, as in the original. */
 const DOOR_SWING = (95 * Math.PI) / 180;
+/** A furniture laptop this close (m) to a seat's work spot counts as that seat's laptop. */
+const LAPTOP_CLEARANCE = 0.4;
 /** Materials at least this metallic get the reflection map, at this strength. */
 const METAL_THRESHOLD = 0.3;
 const METAL_ENV_INTENSITY = 0.8;
@@ -111,6 +113,10 @@ export class Engine {
   private frame = 0;
   private disposed = false;
   private kit!: Kit;
+  /** Laptops brought out by people typing at a seat, keyed by avatar. */
+  private seatLaptops = new Map<Avatar, THREE.Object3D>();
+  /** Positions of laptops that are part of the furniture (desk decoration). */
+  private staticLaptops: Vec2[] = [];
   private parts!: SceneParts;
   private nav: NavGrid;
   private keys = new Set<string>();
@@ -180,6 +186,12 @@ export class Engine {
     const billboard = billboardGltf?.scene.getObjectByName('billboard')?.clone(true) ?? null;
     billboard?.traverse((o) => (o.castShadow = o.receiveShadow = true));
     this.parts = buildCafeScene(this.scene, this.world, this.kit, billboard);
+    this.scene.updateMatrixWorld(true);
+    this.scene.traverse((o) => {
+      if (o.name !== 'laptop') return;
+      const v = o.getWorldPosition(new THREE.Vector3());
+      this.staticLaptops.push({ x: v.x, z: v.z });
+    });
     this.applyMetalEnvironment(this.scene);
     for (const d of this.world.doors) {
       this.doorOpen.set(d.id, false);
@@ -414,6 +426,29 @@ export class Engine {
     a.play(clip, 0.3);
     // Name tag ~1.3 m above the seat surface (seated head height plus a margin), in root space.
     a.setTagY(SEAT_HEIGHT[seat.kind] + 1.3 - off.y);
+    this.setSeatLaptop(a, clip === 'type' ? seat : null);
+  }
+
+  /**
+   * Put an open laptop on the table in front of someone typing at `seat`, facing them, or take it
+   * away (`seat` null). Seats whose desk already has a laptop in front of them get no second one.
+   */
+  private setSeatLaptop(a: Avatar, seat: Seat | null) {
+    const current = this.seatLaptops.get(a);
+    if (current) {
+      current.removeFromParent();
+      this.seatLaptops.delete(a);
+    }
+    if (!seat?.surface) return;
+    const x = seat.x + Math.sin(seat.facing) * seat.surface.reach;
+    const z = seat.z + Math.cos(seat.facing) * seat.surface.reach;
+    if (this.staticLaptops.some((l) => Math.hypot(l.x - x, l.z - z) < LAPTOP_CLEARANCE)) return;
+    const laptop = this.kit.instance('laptop');
+    if (!laptop) return;
+    laptop.position.set(x, seat.surface.height, z);
+    laptop.rotation.y = seat.facing; // the kit laptop's screen faces the sitter at this heading
+    this.scene.add(laptop);
+    this.seatLaptops.set(a, laptop);
   }
 
   private sitDown(seat: Seat) {
@@ -423,6 +458,7 @@ export class Engine {
     this.occupied.add(seat.id);
     this.player.pos = { x: seat.x, z: seat.z };
     this.player.heading = seat.facing;
+    // During a focus session you get your laptop out at a table or desk and start working.
     const focusing = !!getState().focus;
     this.placeSeated(this.player.avatar, seat, focusing && seat.surface ? 'type' : 'sit');
   }
@@ -433,6 +469,7 @@ export class Engine {
     this.player.pos = { ...this.seated.exit };
     this.player.avatar.root.position.y = 0;
     this.player.avatar.setTagY(2.07);
+    this.setSeatLaptop(this.player.avatar, null);
     this.seated = null;
     this.player.avatar.play('idle');
   }
@@ -521,6 +558,7 @@ export class Engine {
       p.avatar.root.rotation.y = p.heading;
       p.avatar.play(moving ? 'walk' : 'idle');
     } else if (this.seated.surface) {
+      // Starting or ending focus switches between typing (laptop out) and just sitting (laptop away).
       const want = getState().focus ? 'type' : 'sit';
       if (p.avatar.currentName !== want) this.placeSeated(p.avatar, this.seated, want);
     }
