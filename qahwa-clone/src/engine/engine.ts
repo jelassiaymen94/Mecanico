@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { lookFromName, MENU, MENU_BY_ID, type AvatarLook, type MenuItem } from '../data/catalog';
-import { actions, getState, subscribe, type Order } from '../state/store';
+import { actions, getState, loudness, subscribe, type Order } from '../state/store';
 import { wrapAngle } from '../world/build';
 import { DIMS as D } from '../world/dims';
 import { Whiteboards, type ShareAudio } from './whiteboard';
@@ -220,6 +220,7 @@ export class Engine {
     billboard?.traverse((o) => (o.castShadow = o.receiveShadow = true));
     this.parts = buildCafeScene(this.scene, this.world, this.kit, billboard);
     this.whiteboards = new Whiteboards(this.world);
+    this.whiteboards.setVolume(loudness(getState().settings.shareVolume));
     this.scene.add(this.whiteboards.root);
     this.scene.updateMatrixWorld(true);
     this.scene.traverse((o) => {
@@ -1041,6 +1042,11 @@ export class Engine {
   }
 
   /** Put a screen-share stream on the whiteboard in `zoneId` (null: back to the idle board). */
+  /** Volume (0..1 gain) of shared-screen sound playing from the whiteboards. */
+  setShareVolume(gain: number) {
+    this.whiteboards?.setVolume(gain);
+  }
+
   shareOnWhiteboard(zoneId: string, stream: MediaStream | null): ShareAudio {
     return this.whiteboards?.set(zoneId, stream) ?? 'none';
   }

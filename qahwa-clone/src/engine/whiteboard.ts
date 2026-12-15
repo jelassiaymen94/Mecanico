@@ -43,6 +43,9 @@ export class Whiteboards {
   /** Idle messages, one per room name. */
   private idleTextures = new Map<string, THREE.CanvasTexture>();
   private audioCtx: AudioContext | null = null;
+  /** All boards' sound goes through this, for the shared-screen volume slider. */
+  private out: GainNode | null = null;
+  private gain = 1;
 
   constructor(world: CafeWorld) {
     const { w, h, bottom } = D.whiteboard;
@@ -97,6 +100,12 @@ export class Whiteboards {
     return audio;
   }
 
+  /** Shared-screen volume (0..1 gain) for sound playing from the boards. */
+  setVolume(gain: number) {
+    this.gain = Math.min(1, Math.max(0, gain));
+    if (this.out && this.audioCtx) this.out.gain.setTargetAtTime(this.gain, this.audioCtx.currentTime, 0.03);
+  }
+
   /** Hear boards from the player's position, with left/right matching the camera's view. */
   update(ear: { x: number; z: number }, camYaw: number) {
     const ctx = this.audioCtx;
@@ -134,6 +143,7 @@ export class Whiteboards {
     this.idleTextures.clear();
     this.audioCtx?.close().catch(() => undefined);
     this.audioCtx = null;
+    this.out = null;
     this.boards = [];
     this.root.removeFromParent();
   }
@@ -204,6 +214,10 @@ export class Whiteboards {
     if (!track || settings?.suppressLocalAudioPlayback !== true) return;
     const ctx = (this.audioCtx ??= new AudioContext());
     ctx.resume().catch(() => undefined);
+    if (!this.out) {
+      this.out = new GainNode(ctx, { gain: this.gain });
+      this.out.connect(ctx.destination);
+    }
     const source = ctx.createMediaStreamSource(new MediaStream([track]));
     const panner = new PannerNode(ctx, {
       panningModel: 'HRTF',
@@ -214,7 +228,7 @@ export class Whiteboards {
       positionY: b.speaker.y,
       positionZ: b.speaker.z,
     });
-    source.connect(panner).connect(ctx.destination);
+    source.connect(panner).connect(this.out);
     b.audio = { source, panner };
   }
 }

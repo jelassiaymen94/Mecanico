@@ -42,7 +42,8 @@ export interface AppState {
   focus: FocusSession | null;
   orders: Order[];
   chat: ChatMessage[];
-  settings: { ambient: boolean; showHints: boolean; tourDone: boolean; showFocusStatus: boolean };
+  /** Volumes are slider positions 0..1 (see `loudness`). */
+  settings: { ambient: boolean; showHints: boolean; tourDone: boolean; showFocusStatus: boolean; musicVolume: number; shareVolume: number };
   /** `freeCam`: the camera roams on its own instead of following the player. */
   ui: { chatOpen: boolean; mapOpen: boolean; focusOpen: boolean; orderOpen: boolean; settingsOpen: boolean; peopleOpen: boolean; freeCam: boolean };
   toast: { id: number; text: string } | null;
@@ -60,7 +61,7 @@ const initial: AppState = {
   focus: null,
   orders: [],
   chat: [],
-  settings: { ambient: false, showHints: true, tourDone: false, showFocusStatus: true },
+  settings: { ambient: false, showHints: true, tourDone: false, showFocusStatus: true, musicVolume: 0.7, shareVolume: 1 },
   ui: { chatOpen: false, mapOpen: false, focusOpen: false, orderOpen: false, settingsOpen: false, peopleOpen: false, freeCam: false },
   toast: null,
 };
@@ -213,3 +214,6 @@ export function focusElapsedMs(f: FocusSession, now = Date.now()): number {
 export function levelFromXp(xp: number) {
   return { level: 1 + Math.floor(xp / XP_PER_LEVEL), progress: (xp % XP_PER_LEVEL) / XP_PER_LEVEL };
 }
+
+/** Slider position (0..1) to playback gain: squared, so the slider feels even to the ear. */
+export const loudness = (slider: number) => Math.min(1, Math.max(0, slider)) ** 2;

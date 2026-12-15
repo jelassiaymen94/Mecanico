@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { AvatarLook } from '../data/catalog';
 import { Ambience } from '../engine/audio';
 import { Engine, type EngineStatus, type HeldStatus } from '../engine/engine';
-import { actions, useStore } from '../state/store';
+import { actions, loudness, useStore } from '../state/store';
 import { buildWorld } from '../world/build';
 import { DAR_QAHWA } from '../world/darQahwa';
 import { ChatPanel } from './ChatPanel';
@@ -50,6 +50,8 @@ export function CafePage({ name, look }: { name: string; look: AvatarLook }) {
     else ambience.current.stop();
   }, [settings.ambient]);
   useEffect(() => () => ambience.current.dispose(), []);
+  useEffect(() => ambience.current.setVolume(loudness(settings.musicVolume)), [settings.musicVolume]);
+  useEffect(() => engineRef.current?.setShareVolume(loudness(settings.shareVolume)), [settings.shareVolume]);
 
   const { level } = levelFromXp(xp);
 

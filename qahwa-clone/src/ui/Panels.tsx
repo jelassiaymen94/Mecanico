@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type CSSProperties } from 'react';
 import type { EngineStatus } from '../engine/engine';
 import { actions, setState, useStore } from '../state/store';
 
@@ -22,10 +22,31 @@ export function PeoplePanel({ people }: { people: EngineStatus['people'] }) {
   );
 }
 
+function VolumeSlider({ label, value, onChange }: { label: string; value: number; onChange: (v: number) => void }) {
+  const pct = Math.round(value * 100);
+  return (
+    <label className="volume">
+      <span>{label}</span>
+      <input
+        type="range"
+        min={0}
+        max={100}
+        step={1}
+        value={pct}
+        aria-valuetext={`${pct}%`}
+        style={{ '--fill': `${pct}%` } as CSSProperties}
+        onChange={(e) => onChange(Number(e.target.value) / 100)}
+      />
+      <output>{pct}%</output>
+    </label>
+  );
+}
+
 export function SettingsPanel() {
   const settings = useStore((s) => s.settings);
   const close = () => actions.toggleUi('settingsOpen', false);
-  const toggles: [keyof typeof settings, string][] = [
+  type Toggle = 'ambient' | 'showHints' | 'showFocusStatus';
+  const toggles: [Toggle, string][] = [
     ['ambient', 'Ambient café sound'],
     ['showHints', 'Show control hints'],
     ['showFocusStatus', 'Show focus status to others'],
@@ -44,6 +65,10 @@ export function SettingsPanel() {
             <input type="checkbox" checked={settings[k]} onChange={(e) => actions.setSetting(k, e.target.checked)} /> {label}
           </label>
         ))}
+        <h3 className="settings-sub">Sound</h3>
+        <VolumeSlider label="Music" value={settings.musicVolume} onChange={(v) => actions.setSetting('musicVolume', v)} />
+        <VolumeSlider label="Shared screen" value={settings.shareVolume} onChange={(v) => actions.setSetting('shareVolume', v)} />
+        <p className="muted small">Shared-screen volume applies to sound played from the whiteboard.</p>
         <div className="row">
           <button
             className="secondary"
