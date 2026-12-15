@@ -46,6 +46,9 @@ const RADIUS = 0.22;
 const SPEED = 2.4;
 /** Door leaves swing 95 degrees when fully open, as in the original. */
 const DOOR_SWING = (95 * Math.PI) / 180;
+/** Materials at least this metallic get the reflection map, at this strength. */
+const METAL_THRESHOLD = 0.3;
+const METAL_ENV_INTENSITY = 0.8;
 const CAM_DIR = new THREE.Vector3(1, 1, 1).normalize();
 /** Seat surface heights per seat kind (metres), as in the original. */
 const SEAT_HEIGHT: Record<SeatKind, number> = {
@@ -94,7 +97,9 @@ export class Engine {
   private viewHeight = 13;
   private desiredViewHeight = 13;
   private camTarget = new THREE.Vector3();
-  private sun = new THREE.DirectionalLight(0xffe4bf, 2.4);
+  private sun = new THREE.DirectionalLight(0xffe1b5, 2.4);
+  /** Reflection map for metallic materials only (see applyMetalEnvironment). */
+  private metalEnv: THREE.Texture | null = null;
   private clock = new THREE.Clock();
   private frame = 0;
   private disposed = false;
@@ -141,11 +146,11 @@ export class Engine {
     this.renderer.toneMappingExposure = 1.05;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.scene.background = new THREE.Color(0xe8dcc6);
-    // Soft image-based light so metals (brass inlays, teapots, lamps) reflect something
-    // instead of rendering black; kept dim so the sun and hemisphere lights stay dominant.
+    // Metals (brass inlays, teapots, lamps) have nothing to reflect without an environment map
+    // and render black. A scene-wide environment would also add fill light to every wall, floor
+    // and chair and wash the café out, so the map is applied to metallic materials only.
     const pmrem = new THREE.PMREMGenerator(this.renderer);
-    this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-    this.scene.environmentIntensity = 0.35;
+    this.metalEnv = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
     pmrem.dispose();
     this.nav = new NavGrid(world.def.width, world.def.depth, RADIUS);
   }
@@ -168,6 +173,7 @@ export class Engine {
     const billboard = billboardGltf?.scene.getObjectByName('billboard')?.clone(true) ?? null;
     billboard?.traverse((o) => (o.castShadow = o.receiveShadow = true));
     this.parts = buildCafeScene(this.scene, this.world, this.kit, billboard);
+    this.applyMetalEnvironment(this.scene);
     for (const d of this.world.doors) {
       this.doorOpen.set(d.id, false);
       this.doorAngle.set(d.id, 0);
@@ -216,8 +222,28 @@ export class Engine {
     this.loop();
   }
 
+  /** Give metallic materials under `root` the reflection map, leaving everything else as lit. */
+  private applyMetalEnvironment(root: THREE.Object3D) {
+    const env = this.metalEnv;
+    if (!env) return;
+    root.traverse((o) => {
+      const mesh = o as THREE.Mesh;
+      if (!mesh.isMesh) return;
+      for (const m of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
+        const std = m as THREE.MeshStandardMaterial;
+        if (std.isMeshStandardMaterial && std.metalness >= METAL_THRESHOLD && !std.envMap) {
+          std.envMap = env;
+          std.envMapIntensity = METAL_ENV_INTENSITY;
+          std.needsUpdate = true;
+        }
+      }
+    });
+  }
+
+  /** Lighting rig ported from the original: warm hemisphere + faint ambient + a low sun from behind-left. */
   private setupLights() {
-    this.scene.add(new THREE.HemisphereLight(0xfff3dc, 0x9a7a5c, 1.35));
+    this.scene.add(new THREE.HemisphereLight(0xfff3df, 0xb08560, 1.1));
+    this.scene.add(new THREE.AmbientLight(0xffffff, 0.15));
     this.sun.castShadow = true;
     this.sun.shadow.mapSize.set(2048, 2048);
     const c = this.sun.shadow.camera;
@@ -229,7 +255,7 @@ export class Engine {
     c.far = 90;
     this.sun.shadow.bias = -0.0004;
     this.sun.shadow.normalBias = 0.02;
-    this.sun.position.set(this.world.def.width / 2 - 14, 30, this.world.def.depth / 2 + 18);
+    this.sun.position.set(this.world.def.width / 2 - 12, 18, this.world.def.depth / 2 - 10);
     this.sun.target.position.set(this.world.def.width / 2, 0, this.world.def.depth / 2);
     this.scene.add(this.sun, this.sun.target);
   }

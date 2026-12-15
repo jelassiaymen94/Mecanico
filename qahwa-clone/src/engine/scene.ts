@@ -14,6 +14,9 @@ const LOW_WALL_H = 0.9;
 const WINDOW = { sill: 0.95, top: 2.75 };
 
 /** Floors, walls, street dressing and all furniture for the café. */
+/** Size in metres covered by one repeat of a floor texture. */
+const FLOOR_TILE = 2;
+
 export function buildCafeScene(scene: THREE.Scene, world: CafeWorld, kit: Kit, billboard: THREE.Object3D | null): SceneParts {
   const def = world.def;
   const parts: SceneParts = { doorLeaves: new Map(), water: [] };
@@ -82,8 +85,8 @@ export function buildCafeScene(scene: THREE.Scene, world: CafeWorld, kit: Kit, b
   for (const z of def.zones) {
     const tex = floorTex[z.floor].clone();
     tex.needsUpdate = true;
-    const tile = z.floor === 'sand-tile' ? 1.6 : z.floor === 'terracotta' ? 2 : 4;
-    tex.repeat.set(z.rect.w / tile, z.rect.d / tile);
+    // Every floor texture covers 2 m x 2 m, as in the original.
+    tex.repeat.set(z.rect.w / FLOOR_TILE, z.rect.d / FLOOR_TILE);
     const m = new THREE.Mesh(new THREE.PlaneGeometry(z.rect.w, z.rect.d), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.85 }));
     m.rotation.x = -Math.PI / 2;
     m.position.set(z.rect.x + z.rect.w / 2, 0, z.rect.z + z.rect.d / 2);
