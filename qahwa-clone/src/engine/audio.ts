@@ -1,60 +1,86 @@
-/** Procedural café ambience (murmur + occasional glass clinks) via WebAudio. No audio files needed. */
+/** Café ambience: a looping music track, faded in and out with the sound toggle. */
+const TRACK_URL = `${import.meta.env.BASE_URL}audio/kahwaji-ambience.mp3`;
+/** Background level: present but under conversation and shared-screen sound. */
+const VOLUME = 0.35;
+const FADE_MS = 1200;
+
 export class Ambience {
-  private ctx: AudioContext | null = null;
-  private master: GainNode | null = null;
-  private timer = 0;
+  private audio: HTMLAudioElement | null = null;
+  private fade = 0;
+  private wanted = false;
+  /** Waiting for a click / key press because the browser blocked autoplay. */
+  private unlock: (() => void) | null = null;
 
   start() {
-    if (this.ctx) return void this.ctx.resume();
-    const ctx = new AudioContext();
-    this.ctx = ctx;
-    this.master = ctx.createGain();
-    this.master.gain.value = 0.35;
-    this.master.connect(ctx.destination);
-
-    // Brown noise shaped into a low room murmur.
-    const len = ctx.sampleRate * 4;
-    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
-    const data = buf.getChannelData(0);
-    let last = 0;
-    for (let i = 0; i < len; i++) {
-      last = (last + 0.02 * (Math.random() * 2 - 1)) / 1.02;
-      data[i] = last * 3.5;
-    }
-    const src = ctx.createBufferSource();
-    src.buffer = buf;
-    src.loop = true;
-    const lp = ctx.createBiquadFilter();
-    lp.type = 'bandpass';
-    lp.frequency.value = 420;
-    lp.Q.value = 0.6;
-    const g = ctx.createGain();
-    g.gain.value = 0.5;
-    src.connect(lp).connect(g).connect(this.master);
-    src.start();
-
-    const clink = () => {
-      if (!this.ctx || !this.master) return;
-      const t = this.ctx.currentTime;
-      const o = this.ctx.createOscillator();
-      const og = this.ctx.createGain();
-      o.type = 'sine';
-      o.frequency.value = 2200 + Math.random() * 1800;
-      og.gain.setValueAtTime(0.0001, t);
-      og.gain.exponentialRampToValueAtTime(0.05, t + 0.005);
-      og.gain.exponentialRampToValueAtTime(0.0001, t + 0.35);
-      o.connect(og).connect(this.master);
-      o.start(t);
-      o.stop(t + 0.4);
-      this.timer = window.setTimeout(clink, 2500 + Math.random() * 6000);
-    };
-    clink();
+    this.wanted = true;
+    const a = (this.audio ??= this.createAudio());
+    a.play()
+      .then(() => this.fadeTo(VOLUME))
+      .catch(() => this.waitForGesture());
   }
 
+  /** Fade out and pause; the track picks up where it left off next time. */
   stop() {
-    clearTimeout(this.timer);
-    this.ctx?.close();
-    this.ctx = null;
-    this.master = null;
+    this.wanted = false;
+    this.clearUnlock();
+    const a = this.audio;
+    if (!a || a.paused) return;
+    this.fadeTo(0, () => a.pause());
+  }
+
+  /** Stop for good (leaving the café). */
+  dispose() {
+    this.wanted = false;
+    this.clearUnlock();
+    clearInterval(this.fade);
+    if (this.audio) {
+      this.audio.pause();
+      this.audio.removeAttribute('src');
+      this.audio.load();
+      this.audio = null;
+    }
+  }
+
+  private createAudio() {
+    const a = new Audio(TRACK_URL);
+    a.loop = true;
+    a.preload = 'auto';
+    a.volume = 0;
+    return a;
+  }
+
+  private fadeTo(target: number, done?: () => void) {
+    const a = this.audio;
+    if (!a) return;
+    // A timer rather than animation frames, so the fade also finishes in a background tab.
+    clearInterval(this.fade);
+    const from = a.volume;
+    const t0 = performance.now();
+    this.fade = window.setInterval(() => {
+      const k = Math.min(1, (performance.now() - t0) / FADE_MS);
+      a.volume = from + (target - from) * k;
+      if (k < 1) return;
+      clearInterval(this.fade);
+      done?.();
+    }, 40);
+  }
+
+  /** Autoplay was blocked (e.g. sound was left on and the page reloaded): start on the next gesture. */
+  private waitForGesture() {
+    if (this.unlock) return;
+    const go = () => {
+      this.clearUnlock();
+      if (this.wanted) this.start();
+    };
+    this.unlock = go;
+    window.addEventListener('pointerdown', go, { once: true });
+    window.addEventListener('keydown', go, { once: true });
+  }
+
+  private clearUnlock() {
+    if (!this.unlock) return;
+    window.removeEventListener('pointerdown', this.unlock);
+    window.removeEventListener('keydown', this.unlock);
+    this.unlock = null;
   }
 }

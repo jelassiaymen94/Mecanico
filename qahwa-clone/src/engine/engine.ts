@@ -4,7 +4,7 @@ import { lookFromName, MENU, MENU_BY_ID, type AvatarLook, type MenuItem } from '
 import { actions, getState, subscribe, type Order } from '../state/store';
 import { wrapAngle } from '../world/build';
 import { DIMS as D } from '../world/dims';
-import { Whiteboards } from './whiteboard';
+import { Whiteboards, type ShareAudio } from './whiteboard';
 import type { CafeWorld, Collider, Door, Seat, SeatKind, Vec2 } from '../world/types';
 import { Avatar, type AnimName, type HoldStyle } from './avatar';
 import { buildMenuModel } from './menuModels';
@@ -980,6 +980,7 @@ export class Engine {
     );
     this.camera.lookAt(this.camTarget);
     this.updateWallFade(dt);
+    this.whiteboards?.update(this.player.pos, this.camYaw);
     if (Math.abs(this.viewHeight - this.desiredViewHeight) > 0.01) {
       this.viewHeight += (this.desiredViewHeight - this.viewHeight) * Math.min(1, dt * 8);
       this.applyProjection();
@@ -1040,7 +1041,7 @@ export class Engine {
   }
 
   /** Put a screen-share stream on the whiteboard in `zoneId` (null: back to the idle board). */
-  shareOnWhiteboard(zoneId: string, stream: MediaStream | null) {
-    this.whiteboards?.set(zoneId, stream);
+  shareOnWhiteboard(zoneId: string, stream: MediaStream | null): ShareAudio {
+    return this.whiteboards?.set(zoneId, stream) ?? 'none';
   }
 }

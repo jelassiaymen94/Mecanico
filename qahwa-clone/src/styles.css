@@ -190,3 +190,4 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; margin-right: 3p
 .share-btn.on { background: #b6452c; border-color: #b6452c; color: #fff; }
 .share-btn .rec { width: 9px; height: 9px; border-radius: 50%; background: #fff; animation: rec-pulse 1.4s ease-in-out infinite; }
 @keyframes rec-pulse { 50% { opacity: 0.35; } }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

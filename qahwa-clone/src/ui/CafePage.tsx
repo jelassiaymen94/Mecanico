@@ -49,7 +49,7 @@ export function CafePage({ name, look }: { name: string; look: AvatarLook }) {
     if (settings.ambient) ambience.current.start();
     else ambience.current.stop();
   }, [settings.ambient]);
-  useEffect(() => () => ambience.current.stop(), []);
+  useEffect(() => () => ambience.current.dispose(), []);
 
   const { level } = levelFromXp(xp);
 

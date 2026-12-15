@@ -8,6 +8,16 @@ const TEX_H = Math.round((TEX_W * D.whiteboard.h) / D.whiteboard.w);
 const FONT = '"Bricolage Grotesque Variable", "Readex Pro Variable", system-ui, sans-serif';
 /** The board's white face is 6 cm proud of the wall; the screen sits just in front of it. */
 const FACE_Z = 0.062;
+/** Shared sound: full volume within this many metres of the board, then fading with distance. */
+const AUDIO_REF_DISTANCE = 2.5;
+const AUDIO_ROLLOFF = 1.2;
+const EAR_HEIGHT = 1.6;
+
+/**
+ * Where a share's sound plays: `room` (from the board, positional), `device` (captured audio the
+ * browser couldn't take off your speakers, so it keeps playing there and isn't doubled), `none`.
+ */
+export type ShareAudio = 'room' | 'device' | 'none';
 
 interface Board {
   zoneId: string;
@@ -18,6 +28,9 @@ interface Board {
   video: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>;
   element: HTMLVideoElement | null;
   stream: MediaStream | null;
+  /** Board centre in world space, a little in front of the face: where its sound comes from. */
+  speaker: THREE.Vector3;
+  audio: { source: MediaStreamAudioSourceNode; panner: PannerNode } | null;
 }
 
 /**
@@ -29,6 +42,7 @@ export class Whiteboards {
   private boards: Board[] = [];
   /** Idle messages, one per room name. */
   private idleTextures = new Map<string, THREE.CanvasTexture>();
+  private audioCtx: AudioContext | null = null;
 
   constructor(world: CafeWorld) {
     const { w, h, bottom } = D.whiteboard;
@@ -47,7 +61,9 @@ export class Whiteboards {
       video.visible = false;
       g.add(surface, video);
       this.root.add(g);
-      const board: Board = { zoneId, zoneName: zone.name, surface, video, element: null, stream: null };
+      g.updateMatrixWorld(true);
+      const speaker = new THREE.Vector3(0, bottom + h / 2, FACE_Z + 0.3).applyMatrix4(g.matrixWorld);
+      const board: Board = { zoneId, zoneName: zone.name, surface, video, element: null, stream: null, speaker, audio: null };
       this.showIdle(board);
       this.boards.push(board);
     }
@@ -62,13 +78,47 @@ export class Whiteboards {
     return !!zoneId && this.boards.some((b) => b.zoneId === zoneId);
   }
 
-  /** Show `stream` on the board(s) in `zoneId`, or go back to the idle message with null. */
-  set(zoneId: string, stream: MediaStream | null) {
+  /**
+   * Show `stream` on the board(s) in `zoneId`, or go back to the idle message with null.
+   * Returns where the stream's sound ends up.
+   */
+  set(zoneId: string, stream: MediaStream | null): ShareAudio {
+    let audio: ShareAudio = 'none';
     for (const b of this.boards) {
-      if (b.zoneId !== zoneId || b.stream === stream) continue;
-      this.clear(b);
-      if (stream) this.showStream(b, stream);
-      else this.showIdle(b);
+      if (b.zoneId !== zoneId) continue;
+      if (b.stream !== stream) {
+        this.clear(b);
+        if (stream) this.showStream(b, stream);
+        else this.showIdle(b);
+      }
+      if (b.audio) audio = 'room';
+      else if (stream?.getAudioTracks().length) audio = 'device';
+    }
+    return audio;
+  }
+
+  /** Hear boards from the player's position, with left/right matching the camera's view. */
+  update(ear: { x: number; z: number }, camYaw: number) {
+    const ctx = this.audioCtx;
+    if (!ctx || !this.boards.some((b) => b.audio)) return;
+    const l = ctx.listener;
+    const fx = -Math.sin(camYaw);
+    const fz = -Math.cos(camYaw);
+    const t = ctx.currentTime;
+    if (l.positionX) {
+      l.positionX.setTargetAtTime(ear.x, t, 0.05);
+      l.positionY.setTargetAtTime(EAR_HEIGHT, t, 0.05);
+      l.positionZ.setTargetAtTime(ear.z, t, 0.05);
+      l.forwardX.setTargetAtTime(fx, t, 0.05);
+      l.forwardY.setTargetAtTime(0, t, 0.05);
+      l.forwardZ.setTargetAtTime(fz, t, 0.05);
+      l.upX.value = 0;
+      l.upY.value = 1;
+      l.upZ.value = 0;
+    } else {
+      // Older Safari / Firefox.
+      l.setPosition(ear.x, EAR_HEIGHT, ear.z);
+      l.setOrientation(fx, 0, fz, 0, 1, 0);
     }
   }
 
@@ -82,11 +132,18 @@ export class Whiteboards {
     }
     for (const t of this.idleTextures.values()) t.dispose();
     this.idleTextures.clear();
+    this.audioCtx?.close().catch(() => undefined);
+    this.audioCtx = null;
     this.boards = [];
     this.root.removeFromParent();
   }
 
   private clear(b: Board) {
+    if (b.audio) {
+      b.audio.source.disconnect();
+      b.audio.panner.disconnect();
+      b.audio = null;
+    }
     b.video.material.map?.dispose();
     b.video.material.map = null;
     b.video.visible = false;
@@ -133,6 +190,32 @@ export class Whiteboards {
     };
     el.addEventListener('loadedmetadata', fit);
     el.addEventListener('resize', fit);
+    this.playInRoom(b, stream);
+  }
+
+  /**
+   * Captured audio that the browser has taken off your own speakers (Chrome's
+   * suppressLocalAudioPlayback for tabs) plays from the board instead. Anything else (whole-screen
+   * system audio, other browsers) still plays from its source, so it isn't heard twice.
+   */
+  private playInRoom(b: Board, stream: MediaStream) {
+    const track = stream.getAudioTracks()[0];
+    const settings = track?.getSettings() as (MediaTrackSettings & { suppressLocalAudioPlayback?: boolean }) | undefined;
+    if (!track || settings?.suppressLocalAudioPlayback !== true) return;
+    const ctx = (this.audioCtx ??= new AudioContext());
+    ctx.resume().catch(() => undefined);
+    const source = ctx.createMediaStreamSource(new MediaStream([track]));
+    const panner = new PannerNode(ctx, {
+      panningModel: 'HRTF',
+      distanceModel: 'inverse',
+      refDistance: AUDIO_REF_DISTANCE,
+      rolloffFactor: AUDIO_ROLLOFF,
+      positionX: b.speaker.x,
+      positionY: b.speaker.y,
+      positionZ: b.speaker.z,
+    });
+    source.connect(panner).connect(ctx.destination);
+    b.audio = { source, panner };
   }
 }
 
