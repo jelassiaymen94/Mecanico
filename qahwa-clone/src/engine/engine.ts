@@ -4,6 +4,7 @@ import { lookFromName, MENU, MENU_BY_ID, type AvatarLook, type MenuItem } from '
 import { actions, getState, subscribe, type Order } from '../state/store';
 import { wrapAngle } from '../world/build';
 import { DIMS as D } from '../world/dims';
+import { Whiteboards } from './whiteboard';
 import type { CafeWorld, Collider, Door, Seat, SeatKind, Vec2 } from '../world/types';
 import { Avatar, type AnimName, type HoldStyle } from './avatar';
 import { buildMenuModel } from './menuModels';
@@ -21,6 +22,8 @@ export interface EngineStatus {
   loaded: boolean;
   /** What the player is currently drinking / eating, if anything. */
   holding: HeldStatus | null;
+  /** Zone id of the room the player is in, if it has a whiteboard to share a screen on. */
+  shareZone: string | null;
 }
 
 export interface HeldStatus {
@@ -121,6 +124,8 @@ export class Engine {
   private viewHeight = 13;
   private desiredViewHeight = 13;
   private camTarget = new THREE.Vector3();
+  /** Whiteboards that show shared screens. */
+  private whiteboards: Whiteboards | null = null;
   /** Orbit around camTarget: azimuth (camera sits towards +sin/+cos) and elevation, radians. */
   private camYaw = CAM_YAW0;
   private camPitch = CAM_PITCH0;
@@ -143,7 +148,7 @@ export class Engine {
   private nav: NavGrid;
   private keys = new Set<string>();
   private listeners = new Set<(s: EngineStatus) => void>();
-  private status: EngineStatus = { prompt: null, zone: null, seated: false, player: { x: 0, z: 0 }, people: [], loaded: false, holding: null };
+  private status: EngineStatus = { prompt: null, zone: null, seated: false, player: { x: 0, z: 0 }, people: [], loaded: false, holding: null, shareZone: null };
   private paused = false;
 
   private player!: Walker;
@@ -214,6 +219,8 @@ export class Engine {
     const billboard = billboardGltf?.scene.getObjectByName('billboard')?.clone(true) ?? null;
     billboard?.traverse((o) => (o.castShadow = o.receiveShadow = true));
     this.parts = buildCafeScene(this.scene, this.world, this.kit, billboard);
+    this.whiteboards = new Whiteboards(this.world);
+    this.scene.add(this.whiteboards.root);
     this.scene.updateMatrixWorld(true);
     this.scene.traverse((o) => {
       if (o.name !== 'laptop') return;
@@ -1002,13 +1009,15 @@ export class Engine {
       const d = this.nearestDoor(p, 1.8);
       if (d) prompt = this.doorOpen.get(d.id) ? 'E · Close door' : 'E · Open door';
     }
-    const zone = this.world.zoneAt(p)?.name ?? null;
+    const here = this.world.zoneAt(p);
+    const zone = here?.name ?? null;
+    const shareZone = here && this.whiteboards?.has(here.id) ? here.id : null;
     const people = [
       { name: `${this.name} (you)`, x: p.x, z: p.z, zone },
       ...this.regulars.map((r) => ({ name: r.name, x: r.seat.x, z: r.seat.z, zone: this.world.zoneAt(r.seat)?.name ?? null })),
       { name: 'Qahwaji', x: this.qahwaji.pos.x, z: this.qahwaji.pos.z, zone: 'The Café' },
     ];
-    this.emit({ prompt, zone, seated: !!this.seated, player: { ...p }, people });
+    this.emit({ prompt, zone, seated: !!this.seated, player: { ...p }, people, shareZone });
   }
 
   dispose() {
@@ -1026,6 +1035,12 @@ export class Engine {
     this.canvas.removeEventListener('pointercancel', this.onPointerUp);
     this.canvas.removeEventListener('contextmenu', this.onContextMenu);
     this.canvas.removeEventListener('mousedown', this.onMouseDown);
+    this.whiteboards?.dispose();
     this.renderer.dispose();
+  }
+
+  /** Put a screen-share stream on the whiteboard in `zoneId` (null: back to the idle board). */
+  shareOnWhiteboard(zoneId: string, stream: MediaStream | null) {
+    this.whiteboards?.set(zoneId, stream);
   }
 }

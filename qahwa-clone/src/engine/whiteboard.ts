@@ -1,0 +1,177 @@
+import * as THREE from 'three';
+import { DIMS as D } from '../world/dims';
+import type { CafeWorld } from '../world/types';
+
+/** Canvas resolution for the idle message, keeping the board's aspect ratio. */
+const TEX_W = 1024;
+const TEX_H = Math.round((TEX_W * D.whiteboard.h) / D.whiteboard.w);
+const FONT = '"Bricolage Grotesque Variable", "Readex Pro Variable", system-ui, sans-serif';
+/** The board's white face is 6 cm proud of the wall; the screen sits just in front of it. */
+const FACE_Z = 0.062;
+
+interface Board {
+  zoneId: string;
+  zoneName: string;
+  /** Full-board plane: the idle message, or a dark backdrop behind a stream. */
+  surface: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>;
+  /** Letterboxed video plane (unit quad, scaled to the stream's aspect). */
+  video: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>;
+  element: HTMLVideoElement | null;
+  stream: MediaStream | null;
+}
+
+/**
+ * The whiteboards double as shared screens: anyone in the room can put a screen-share
+ * stream on the board, and everyone in the room watches it there.
+ */
+export class Whiteboards {
+  readonly root = new THREE.Group();
+  private boards: Board[] = [];
+  /** Idle messages, one per room name. */
+  private idleTextures = new Map<string, THREE.CanvasTexture>();
+
+  constructor(world: CafeWorld) {
+    const { w, h, bottom } = D.whiteboard;
+    for (const item of world.def.furniture) {
+      if (item.type !== 'whiteboard') continue;
+      const zone = world.zoneAt(item);
+      if (!zone) continue;
+      const zoneId = zone.id;
+      const g = new THREE.Group();
+      g.position.set(item.x, 0, item.z);
+      g.rotation.y = ((item.rotation ?? 0) * Math.PI) / 2;
+      const surface = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ toneMapped: false }));
+      surface.position.set(0, bottom + h / 2, FACE_Z);
+      const video = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ toneMapped: false }));
+      video.position.set(0, bottom + h / 2, FACE_Z + 0.002);
+      video.visible = false;
+      g.add(surface, video);
+      this.root.add(g);
+      const board: Board = { zoneId, zoneName: zone.name, surface, video, element: null, stream: null };
+      this.showIdle(board);
+      this.boards.push(board);
+    }
+  }
+
+  /** Zones that have a board to share on. */
+  zones(): string[] {
+    return this.boards.map((b) => b.zoneId);
+  }
+
+  has(zoneId: string | null): boolean {
+    return !!zoneId && this.boards.some((b) => b.zoneId === zoneId);
+  }
+
+  /** Show `stream` on the board(s) in `zoneId`, or go back to the idle message with null. */
+  set(zoneId: string, stream: MediaStream | null) {
+    for (const b of this.boards) {
+      if (b.zoneId !== zoneId || b.stream === stream) continue;
+      this.clear(b);
+      if (stream) this.showStream(b, stream);
+      else this.showIdle(b);
+    }
+  }
+
+  dispose() {
+    for (const b of this.boards) {
+      this.clear(b);
+      b.surface.geometry.dispose();
+      b.surface.material.dispose();
+      b.video.geometry.dispose();
+      b.video.material.dispose();
+    }
+    for (const t of this.idleTextures.values()) t.dispose();
+    this.idleTextures.clear();
+    this.boards = [];
+    this.root.removeFromParent();
+  }
+
+  private clear(b: Board) {
+    b.video.material.map?.dispose();
+    b.video.material.map = null;
+    b.video.visible = false;
+    if (b.element) {
+      b.element.pause();
+      b.element.srcObject = null;
+      b.element = null;
+    }
+    b.stream = null;
+  }
+
+  private showIdle(b: Board) {
+    let tex = this.idleTextures.get(b.zoneName);
+    if (!tex) this.idleTextures.set(b.zoneName, (tex = idleTexture(b.zoneName)));
+    b.surface.material.map = tex;
+    b.surface.material.color.set(0xffffff);
+    b.surface.material.needsUpdate = true;
+  }
+
+  private showStream(b: Board, stream: MediaStream) {
+    b.surface.material.map = null;
+    b.surface.material.color.set(0x15181b);
+    b.surface.material.needsUpdate = true;
+    const el = document.createElement('video');
+    el.muted = true;
+    el.playsInline = true;
+    el.autoplay = true;
+    el.srcObject = stream;
+    el.play().catch(() => undefined);
+    const tex = new THREE.VideoTexture(el);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    b.video.material.map = tex;
+    b.video.material.needsUpdate = true;
+    b.element = el;
+    b.stream = stream;
+    // Fit the stream inside the board without stretching it.
+    const fit = () => {
+      if (!el.videoWidth || !el.videoHeight || b.element !== el) return;
+      const { w, h } = D.whiteboard;
+      const aspect = el.videoWidth / el.videoHeight;
+      const vw = Math.min(w, h * aspect);
+      b.video.scale.set(vw, vw / aspect, 1);
+      b.video.visible = true;
+    };
+    el.addEventListener('loadedmetadata', fit);
+    el.addEventListener('resize', fit);
+  }
+}
+
+/** A clean whiteboard with a faint doodle and the "share here" hint. */
+function idleTexture(roomName: string): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = TEX_W;
+  c.height = TEX_H;
+  const g = c.getContext('2d');
+  if (g) {
+    g.fillStyle = '#fbfbf8';
+    g.fillRect(0, 0, TEX_W, TEX_H);
+    const sheen = g.createLinearGradient(0, 0, TEX_W, TEX_H);
+    sheen.addColorStop(0, 'rgba(255,255,255,0)');
+    sheen.addColorStop(0.5, 'rgba(225,232,236,0.35)');
+    sheen.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = sheen;
+    g.fillRect(0, 0, TEX_W, TEX_H);
+    // Ghosts of old marker strokes.
+    g.strokeStyle = 'rgba(60,79,107,0.07)';
+    g.lineWidth = 6;
+    g.lineCap = 'round';
+    g.beginPath();
+    g.moveTo(TEX_W * 0.08, TEX_H * 0.82);
+    g.bezierCurveTo(TEX_W * 0.2, TEX_H * 0.7, TEX_W * 0.3, TEX_H * 0.95, TEX_W * 0.42, TEX_H * 0.8);
+    g.moveTo(TEX_W * 0.7, TEX_H * 0.16);
+    g.lineTo(TEX_W * 0.9, TEX_H * 0.12);
+    g.stroke();
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillStyle = 'rgba(40,52,70,0.55)';
+    g.font = `600 ${Math.round(TEX_H * 0.12)}px ${FONT}`;
+    g.fillText('Share your screen here', TEX_W / 2, TEX_H * 0.44);
+    g.fillStyle = 'rgba(40,52,70,0.38)';
+    g.font = `400 ${Math.round(TEX_H * 0.065)}px ${FONT}`;
+    g.fillText(`Press “Share screen” in ${roomName}`, TEX_W / 2, TEX_H * 0.6);
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  return tex;
+}

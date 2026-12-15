@@ -12,6 +12,7 @@ import { OrderDialog } from './OrderDialog';
 import { PeoplePanel, SettingsPanel, Tour } from './Panels';
 import { levelFromXp } from '../state/store';
 import { Icon } from './Icon';
+import { ScreenShareButton } from './ScreenShare';
 
 export function CafePage({ name, look }: { name: string; look: AvatarLook }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -110,6 +111,7 @@ export function CafePage({ name, look }: { name: string; look: AvatarLook }) {
           <strong className="credits">{credits}</strong>
         </div>
         {status?.holding && <HeldCard held={status.holding} onSip={() => engineRef.current?.sipNow()} />}
+        <ScreenShareButton engine={() => engineRef.current} shareZone={status?.shareZone ?? null} />
       </div>
 
       <div className="hud bottom-right">
