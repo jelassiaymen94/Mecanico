@@ -44,6 +44,9 @@ const REGULAR_TEA_SHARE = 0.6;
 
 const RADIUS = 0.22;
 const SPEED = 2.4;
+/** A walk starts at this fraction of SPEED and eases up to it (per-second rate below). */
+const START_PACE = 0.4;
+const PACE_EASE = 9;
 /** Door leaves swing 95 degrees when fully open, as in the original. */
 const DOOR_SWING = (95 * Math.PI) / 180;
 /** Materials at least this metallic get the reflection map, at this strength. */
@@ -88,6 +91,10 @@ interface Walker {
   heading: number;
   path: Vec2[];
   onArrive?: () => void;
+  /** Actual ground speed last frame (m/s), which drives the walk cycle's cadence. */
+  speed?: number;
+  /** Current target pace (m/s); eases up to SPEED when a walk starts. */
+  pace?: number;
 }
 
 export class Engine {
@@ -448,15 +455,20 @@ export class Engine {
   private moveWalker(w: Walker, dir: Vec2, dt: number, collide: boolean): boolean {
     const len = Math.hypot(dir.x, dir.z);
     if (len < 1e-4) return false;
-    const step = Math.min(SPEED * dt, len);
+    w.pace = (w.pace ?? SPEED * START_PACE) + (SPEED - (w.pace ?? SPEED * START_PACE)) * Math.min(1, dt * PACE_EASE);
+    const step = Math.min(w.pace * dt, len);
     const nx = w.pos.x + (dir.x / len) * step;
     const nz = w.pos.z + (dir.z / len) * step;
+    const fromX = w.pos.x;
+    const fromZ = w.pos.z;
     if (!collide || !this.blocked(nx, nz)) {
       w.pos.x = nx;
       w.pos.z = nz;
     } else if (!this.blocked(nx, w.pos.z)) w.pos.x = nx;
     else if (!this.blocked(w.pos.x, nz)) w.pos.z = nz;
     else return false;
+    // Measured, not nominal: sliding along a wall slows the legs down too.
+    w.speed = Math.hypot(w.pos.x - fromX, w.pos.z - fromZ) / Math.max(dt, 1e-4);
     const target = Math.atan2(dir.x, dir.z);
     w.heading += wrapAngle(target - w.heading) * Math.min(1, dt * 12);
     return true;
@@ -700,12 +712,17 @@ export class Engine {
   };
 
   private tick(dt: number) {
+    // moveWalker sets the real speed of whoever moves during this tick.
+    this.player.speed = 0;
+    this.qahwaji.speed = 0;
     this.updatePlayer(dt);
     this.updateQahwaji(dt);
     this.updateConsuming();
     this.updateRegularSips();
-    this.player.avatar.update(dt);
-    this.qahwaji.avatar.update(dt);
+    // A walker that didn't move this tick starts its next walk from START_PACE again.
+    for (const w of [this.player, this.qahwaji]) if (!w.speed) w.pace = SPEED * START_PACE;
+    this.player.avatar.update(dt, this.player.speed);
+    this.qahwaji.avatar.update(dt, this.qahwaji.speed);
     for (const r of this.regulars) r.avatar.update(dt);
 
     // Doors swing towards their open/closed angle.

@@ -19,6 +19,17 @@ const WRIST_TO_PALM = 0.075;
 const PALM_TO_CENTRE = 0.035;
 /** Half the height of a tea glass: the holder origin is the object's base. */
 const HELD_HALF_HEIGHT = 0.04;
+/**
+ * Fallback ground speed (m/s) of the walk clip at 1x, from the original. Each rig's real value is
+ * measured on load (it varies with stride length after height normalisation).
+ */
+const WALK_CLIP_SPEED = 1.35;
+/** A foot within this height of its lowest point is treated as planted. */
+const PLANTED_EPS = 0.02;
+const WALK_RATE_MIN = 0.6;
+const WALK_RATE_MAX = 2.4;
+/** Samples per clip when measuring the average hip drift of standing clips. */
+const DRIFT_SAMPLES = 16;
 
 interface ArmRig {
   upper: THREE.Object3D;
@@ -188,6 +199,12 @@ export class Avatar {
   private tag: THREE.Sprite | null = null;
   /** Hip position (in root space) mid-way through each seated clip, used to sit on real seat heights. */
   private hips = new Map<AnimName, THREE.Vector3>();
+  /** Average horizontal hip offset (root space) of each standing clip, cancelled while it plays. */
+  private drift = new Map<AnimName, THREE.Vector2>();
+  private model: THREE.Object3D | null = null;
+  /** Measured ground speed (m/s) of this rig's walk clip at 1x playback. */
+  private walkClipSpeed = WALK_CLIP_SPEED;
+  private modelBase = new THREE.Vector3();
   /** Right-arm chain used to hold things; null when the rig has no Mixamo arm bones. */
   private arm: ArmRig | null = null;
   /** Parent for a held object, positioned at the right palm each frame (root space). */
@@ -231,6 +248,8 @@ export class Avatar {
       }
     });
     this.root.add(model);
+    this.model = model;
+    this.modelBase.copy(model.position);
 
     this.mixer = new THREE.AnimationMixer(model);
     for (const clip of gltf.animations) this.actions.set(clip.name, this.mixer.clipAction(clip));
@@ -265,7 +284,60 @@ export class Avatar {
       this.root.updateMatrixWorld(true);
       this.hips.set(name, this.root.worldToLocal(bone.getWorldPosition(new THREE.Vector3())));
     }
+    // Standing clips: average the hips' horizontal drift over the whole clip, so it can be
+    // cancelled and the body stays centred over the walker's actual position.
+    for (const [name, action] of this.actions) {
+      if ((SEATED_CLIPS as readonly string[]).includes(name)) continue;
+      this.mixer.stopAllAction();
+      action.reset().play();
+      const duration = action.getClip().duration;
+      const sum = new THREE.Vector2();
+      for (let i = 0; i < DRIFT_SAMPLES; i++) {
+        action.time = (duration * i) / DRIFT_SAMPLES;
+        this.mixer.update(0);
+        this.root.updateMatrixWorld(true);
+        const p = this.root.worldToLocal(bone.getWorldPosition(new THREE.Vector3()));
+        sum.x += p.x;
+        sum.y += p.z;
+      }
+      this.drift.set(name as AnimName, sum.divideScalar(DRIFT_SAMPLES));
+    }
+    this.measureWalkSpeed(model);
     this.mixer.stopAllAction();
+  }
+
+  /**
+   * The walk clip is in place: a planted foot slides backwards (root -Z) at exactly the ground
+   * speed the clip was animated for. Measure that so playback can be matched to real movement.
+   */
+  private measureWalkSpeed(model: THREE.Object3D) {
+    const walk = this.actions.get('walk');
+    if (!walk || !this.mixer) return;
+    const feet: THREE.Object3D[] = [];
+    model.traverse((o) => {
+      if (/(left|right)foot$/i.test(o.name)) feet.push(o);
+    });
+    if (feet.length < 2) return;
+    this.mixer.stopAllAction();
+    walk.reset().play();
+    const dt = 1 / 120;
+    const steps = Math.ceil(walk.getClip().duration / dt);
+    const tracks = feet.map(() => [] as THREE.Vector3[]);
+    for (let i = 0; i <= steps; i++) {
+      this.mixer.update(i === 0 ? 0 : dt);
+      this.root.updateMatrixWorld(true);
+      feet.forEach((f, k) => tracks[k].push(this.root.worldToLocal(f.getWorldPosition(new THREE.Vector3()))));
+    }
+    const speeds: number[] = [];
+    for (const tr of tracks) {
+      const floor = Math.min(...tr.map((v) => v.y)) + PLANTED_EPS;
+      for (let i = 1; i < tr.length; i++) if (tr[i].y < floor && tr[i - 1].y < floor) speeds.push((tr[i - 1].z - tr[i].z) / dt);
+    }
+    if (speeds.length < 8) return;
+    speeds.sort((a, b) => a - b);
+    const median = speeds[speeds.length >> 1];
+    if (median > 0.3 && median < 3) this.walkClipSpeed = median;
+    walk.reset();
   }
 
   /**
@@ -340,9 +412,31 @@ export class Avatar {
     this.sipDone = null;
   }
 
-  update(dt: number) {
+  /**
+   * Advance animation. `speed` is the walker's real ground speed in m/s: the walk clip's playback
+   * rate follows it so the feet keep pace with the floor instead of sliding ("moonwalking").
+   */
+  update(dt: number, speed = 0) {
+    const walk = this.actions.get('walk');
+    if (walk && speed > 0) walk.timeScale = THREE.MathUtils.clamp(speed / this.walkClipSpeed, WALK_RATE_MIN, WALK_RATE_MAX);
     this.mixer?.update(dt);
+    this.cancelDrift();
     this.updateHold(dt);
+  }
+
+  /** Offset the model by the blend-weighted average hip drift of the standing clips playing. */
+  private cancelDrift() {
+    if (!this.model) return;
+    let x = 0;
+    let z = 0;
+    for (const [name, action] of this.actions) {
+      const d = this.drift.get(name as AnimName);
+      const w = d && action.isRunning() ? action.getEffectiveWeight() : 0;
+      if (!w) continue;
+      x += d!.x * w;
+      z += d!.y * w;
+    }
+    this.model.position.set(this.modelBase.x - x, this.modelBase.y, this.modelBase.z - z);
   }
 
   /** Layer the holding / sipping pose on top of whatever clip is playing. */
