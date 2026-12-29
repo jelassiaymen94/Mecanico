@@ -1,6 +1,7 @@
 package com.mecanico.billing.service;
 
 import com.mecanico.billing.dto.InvoiceResponse;
+import com.mecanico.billing.dto.SubscriptionResponse;
 import jakarta.mail.internet.MimeMessage;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -104,6 +105,78 @@ public class EmailService {
         sendEmailInternal(invoice.getDriverId(), subject, body, attachmentName, pdf);
     }
 
+    @Async
+    public void sendLoyaltyPointsEarnedEmail(Long driverId,
+                                             BigDecimal paidAmount,
+                                             int earnedPoints,
+                                             int totalPoints,
+                                             String currentTier) {
+        if (driverId == null || earnedPoints <= 0) {
+            return;
+        }
+        String subject = "MECANICO — You earned +" + earnedPoints + " loyalty points!";
+        String details = "Payment amount: <strong>" + formatMoney(paidAmount) + " TND</strong><br/>"
+                + "Points earned (10 + 10%): <strong>+" + earnedPoints + " pts</strong><br/>"
+                + "New balance: <strong>" + totalPoints + " / 2500 pts</strong><br/>"
+                + "Current tier: <strong>" + (currentTier != null ? currentTier : "FREE") + "</strong>";
+        String body = buildHtml(
+                "You earned +" + earnedPoints + " loyalty points!",
+                "Thank you for your payment on <strong>MECANICO Assistance</strong>. Your loyalty balance has been updated.",
+                details
+        );
+        sendEmailInternal(driverId, subject, body, null, null);
+    }
+
+    @Async
+    public void sendSubscriptionReceiptEmail(SubscriptionResponse sub) {
+        sendSubscriptionReceiptEmail(sub, 0);
+    }
+
+    @Async
+    public void sendSubscriptionReceiptEmail(SubscriptionResponse sub, int pointsEarned) {
+        String ref = InvoicePdfService.formatSubscriptionRefCode(sub.getId());
+        String attachmentName = "Recu_Abonnement_" + ref + ".pdf";
+        String subject = "MECANICO — Pass " + sub.getPlan() + " Activated (Valid until " + sub.getEndDate() + ")";
+        String methodLabel = formatPaymentMethod(sub.getPaymentMethod(), sub.getCardLast4());
+        String details = "Activated plan: <strong>Pass " + sub.getPlan() + " (-" + sub.getDiscountPercent() + "%)</strong><br/>"
+                + "Start date: <strong>" + sub.getStartDate() + "</strong><br/>"
+                + "Valid until (endDate): <strong>" + sub.getEndDate() + "</strong> (1 full month)<br/>"
+                + "Amount paid: <strong>" + formatMoney(sub.getFinalAmount()) + " TND</strong><br/>"
+                + "Payment method: <strong>" + methodLabel + "</strong><br/>"
+                + "Points redeemed: <strong>" + (sub.getPointsRedeemed() != null ? sub.getPointsRedeemed() : 0) + " pts</strong> (-" + formatMoney(sub.getPointsDiscount()) + " TND)<br/>"
+                + "Points earned: <strong>+" + pointsEarned + " pts</strong><br/>"
+                + "Remaining loyalty balance: <strong>" + (sub.getRemainingPoints() != null ? sub.getRemainingPoints() : 0) + " / 2500 pts</strong>";
+        String body = buildHtml(
+                "Pass " + sub.getPlan() + " Activated!",
+                "Your subscription <strong>" + ref + "</strong> is active for a fresh 1-month cycle.",
+                details
+        );
+        byte[] pdf = null;
+        try {
+            pdf = invoicePdfService.generateSubscriptionReceiptPdf(sub);
+        } catch (Exception ex) {
+            log.error("Unable to generate subscription PDF receipt {}: {}", attachmentName, ex.getMessage(), ex);
+        }
+        sendEmailInternal(sub.getUserId(), subject, body, attachmentName, pdf);
+    }
+
+    private String formatPaymentMethod(String method, String cardLast4) {
+        String label = switch (method != null ? method.toUpperCase() : "FREE") {
+            case "EDINAR" -> "e-Dinar";
+            case "ZITOUNA" -> "Banque Zitouna";
+            case "BH" -> "BH Bank";
+            case "BNA" -> "BNA Bank";
+            case "VISA_MASTERCARD" -> "Visa / Mastercard";
+            case "ADMIN_OVERRIDE" -> "Admin Override";
+            case "POINTS" -> "Points Fidélité";
+            default -> method != null ? method : "Gratuit";
+        };
+        if (cardLast4 != null && !cardLast4.isBlank()) {
+            return label + " — **** " + cardLast4;
+        }
+        return label;
+    }
+
     private void sendEmailInternal(Long driverId, String subject, String htmlBody,
                                    String attachmentName, byte[] attachmentBytes) {
         try {
@@ -129,7 +202,7 @@ public class EmailService {
             mailSender.send(message);
             log.info("Email '{}' sent successfully to {}", subject, recipient);
         } catch (Exception ex) {
-            log.warn("Failed to send email '{}' for driverId={}: {}", subject, driverId, ex.getMessage());
+            log.error("Failed to send email '{}' for driverId={}: {}", subject, driverId, ex.getMessage(), ex);
         }
     }
 

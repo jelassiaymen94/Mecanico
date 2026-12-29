@@ -85,6 +85,23 @@
         <span>{{ auth.user()?.fullName }} · {{ roleLabel() }}</span>
       </div>
       <div class="topbar-actions">
+        <a
+          class="topbar-tier-pill"
+          [class.tier-free]="subState.plan() === 'FREE'"
+          [class.tier-silver]="subState.plan() === 'SILVER'"
+          [class.tier-gold]="subState.plan() === 'GOLD'"
+          [routerLink]="auth.isAdmin() ? '/admin/billing' : '/profile'"
+          [title]="subState.plan() !== 'FREE' && subState.remainingDays() !== null ? subState.plan() + ' · ' + subState.remainingDays() + ' days left' : subState.plan() + ' plan'"
+        >
+          {{ subState.plan() }}
+        </a>
+        <a
+          class="topbar-points-pill"
+          [routerLink]="auth.isAdmin() ? '/admin/billing' : '/profile'"
+          title="Available loyalty points (100 pts = 5 TND off)"
+        >
+          ✦ {{ subState.loyaltyPoints() }} pts
+        </a>
         <span class="badge-soft" [class]="'badge-soft ' + (auth.user()?.status === 'ACTIVE' ? 'badge-soft--active' : 'badge-soft--pending')">
           {{ auth.user()?.status }}
         </span>
@@ -111,7 +128,21 @@
               <div class="dropdown-head">
                 <strong>{{ auth.user()?.fullName }}</strong>
                 <small>{{ auth.user()?.email }}</small>
-                <span class="role-pill">{{ roleLabel() }}</span>
+                <div class="dropdown-pills">
+                  <span class="role-pill">{{ roleLabel() }}</span>
+                  <span
+                    class="topbar-tier-pill"
+                    [class.tier-free]="subState.plan() === 'FREE'"
+                    [class.tier-silver]="subState.plan() === 'SILVER'"
+                    [class.tier-gold]="subState.plan() === 'GOLD'"
+                  >
+                    {{ subState.plan() }}
+                  </span>
+                  <span class="topbar-points-pill">✦ {{ subState.loyaltyPoints() }} pts</span>
+                </div>
+                @if (subState.plan() !== 'FREE' && subState.remainingDays() !== null) {
+                  <small class="mt-1">{{ subState.remainingDays() }} days remaining (until {{ subState.endDate() }})</small>
+                }
               </div>
 
               <div class="dropdown-items">

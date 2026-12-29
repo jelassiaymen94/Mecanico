@@ -10,6 +10,7 @@ import {
 } from '../../core/admin-platform-api.service';
 import { User } from '../../core/models';
 import { ToastService } from '../../core/toast.service';
+import { UserSubscriptionStateService } from '../../core/user-subscription-state.service';
 import { UsersApi } from '../../core/users-api.service';
 
 type ServiceOption = {
@@ -36,6 +37,7 @@ export class AdminBillingComponent implements OnInit {
   private readonly api = inject(AdminPlatformApi);
   private readonly usersApi = inject(UsersApi);
   private readonly toast = inject(ToastService);
+  private readonly subState = inject(UserSubscriptionStateService);
 
   readonly stats = signal<AdminBillingStats | null>(null);
   readonly invoices = signal<AdminInvoice[]>([]);
@@ -45,8 +47,31 @@ export class AdminBillingComponent implements OnInit {
   readonly activePlan = signal<'FREE' | 'SILVER' | 'GOLD'>('FREE');
   readonly activeDiscount = signal(0);
   readonly activeLoyaltyPoints = signal(0);
+  readonly activeReservedPoints = signal(0);
+  readonly activeAvailablePoints = signal(0);
+  readonly activeEndDate = signal<string | null>(null);
+  readonly activeRemainingDays = signal<number | null>(null);
+  readonly activeSubscriptionId = signal<number | null>(null);
   readonly pendingPlan = signal<'FREE' | 'SILVER' | 'GOLD' | null>(null);
   readonly latestQuote = signal<{ id: number; estimatedTotal: number } | null>(null);
+
+  // Subscription Checkout Modal state (never persists full card number or CVV)
+  useSubPoints = false;
+  subRedeemPoints = 0;
+  adminOverride = false;
+  paymentMethod: 'EDINAR' | 'ZITOUNA' | 'BH' | 'BNA' | 'VISA_MASTERCARD' = 'EDINAR';
+  cardHolder = '';
+  cardNumber = '';
+  cardExpiry = '';
+  cardCvv = '';
+
+  readonly paymentMethods: { id: 'EDINAR' | 'ZITOUNA' | 'BH' | 'BNA' | 'VISA_MASTERCARD'; label: string }[] = [
+    { id: 'EDINAR', label: 'e-Dinar' },
+    { id: 'ZITOUNA', label: 'Zitouna' },
+    { id: 'BH', label: 'BH' },
+    { id: 'BNA', label: 'BNA' },
+    { id: 'VISA_MASTERCARD', label: 'Visa / Mastercard' },
+  ];
   readonly loading = signal(true);
   readonly saving = signal(false);
   readonly subSaving = signal(false);
@@ -152,7 +177,11 @@ export class AdminBillingComponent implements OnInit {
 
     this.api.listProviders().subscribe({
       next: (list) => {
-        const items = list ?? [];
+        const items = (list ?? []).map((p) => ({
+          ...p,
+          name: this.fixMojibake(p.name),
+          city: p.city ? this.fixMojibake(p.city) : p.city,
+        }));
         this.providers.set(items);
         if (items.length === 0) {
           this.providerError.set('No providers found in provider-service.');
@@ -176,20 +205,45 @@ export class AdminBillingComponent implements OnInit {
     });
   }
 
+  fixMojibake(text: string): string {
+    if (!text || (!text.includes('Ã') && !text.includes('Â'))) return text;
+    try {
+      const bytes = Uint8Array.from(text, (ch) => ch.charCodeAt(0) & 0xff);
+      return new TextDecoder('utf-8').decode(bytes);
+    } catch {
+      return text;
+    }
+  }
+
   onDriverSelect(userId: number): void {
     this.selectedDriverId = Number(userId);
     this.redeemPoints = 0;
     if (!this.selectedDriverId) return;
     this.api.getActiveSubscription(this.selectedDriverId).subscribe({
       next: (sub) => {
+        const total = sub.loyaltyPoints ?? 0;
+        const cost = sub.plan === 'GOLD' ? 1180 : sub.plan === 'SILVER' ? 580 : 0;
+        const reserved = sub.reservedPoints ?? Math.min(total, cost);
+        const available = sub.availablePoints ?? Math.max(0, total - reserved);
         this.activePlan.set(sub.plan);
         this.activeDiscount.set(sub.discountPercent ?? 0);
-        this.activeLoyaltyPoints.set(sub.loyaltyPoints ?? 0);
+        this.activeLoyaltyPoints.set(total);
+        this.activeReservedPoints.set(reserved);
+        this.activeAvailablePoints.set(available);
+        this.activeEndDate.set(sub.endDate ?? null);
+        this.activeRemainingDays.set(sub.remainingDays ?? null);
+        this.activeSubscriptionId.set(sub.id ?? null);
+        this.subState.syncIfCurrentUser(this.selectedDriverId, sub);
       },
       error: () => {
         this.activePlan.set('FREE');
         this.activeDiscount.set(0);
         this.activeLoyaltyPoints.set(0);
+        this.activeReservedPoints.set(0);
+        this.activeAvailablePoints.set(0);
+        this.activeEndDate.set(null);
+        this.activeRemainingDays.set(null);
+        this.activeSubscriptionId.set(null);
       },
     });
   }
@@ -234,7 +288,7 @@ export class AdminBillingComponent implements OnInit {
   }
 
   loyaltyPointsDiscount(): number {
-    const pts = Math.min(Math.max(0, Number(this.redeemPoints || 0)), this.activeLoyaltyPoints());
+    const pts = Math.min(Math.max(0, Number(this.redeemPoints || 0)), this.activeAvailablePoints());
     return Math.round(pts * 0.05 * 100) / 100;
   }
 
@@ -320,7 +374,7 @@ export class AdminBillingComponent implements OnInit {
   }
 
   private submitInvoice(reqId: number, quoteId: number | undefined, subtotal: number): void {
-    const redeemable = Math.min(Math.max(0, Math.floor(Number(this.redeemPoints || 0))), this.activeLoyaltyPoints());
+    const redeemable = Math.min(Math.max(0, Math.floor(Number(this.redeemPoints || 0))), this.activeAvailablePoints());
     this.api
       .createInvoice({
         requestId: reqId,
@@ -352,25 +406,24 @@ export class AdminBillingComponent implements OnInit {
   }
 
   nextTierTarget(): number {
-    const pts = this.activeLoyaltyPoints();
-    if (this.activePlan() === 'GOLD' || pts >= 300) return 300;
-    if (this.activePlan() === 'SILVER' || pts >= 100) return 300;
-    return 100;
+    return 2500;
   }
 
   nextTierLabel(): string {
     const pts = this.activeLoyaltyPoints();
-    if (this.activePlan() === 'GOLD' || pts >= 300) return 'GOLD tier unlocked (max benefit: 15% off)';
-    if (this.activePlan() === 'SILVER' || pts >= 100) {
-      return `${Math.max(0, 300 - pts)} pts remaining for GOLD (15% off)`;
+    if (pts >= 2500) return 'Maximum loyalty balance reached (2500 / 2500 pts)';
+    if (pts >= 1180) {
+      return `1 Free GOLD Month unlocked · ${Math.max(0, 2500 - pts)} pts until max cap`;
     }
-    return `${Math.max(0, 100 - pts)} pts remaining for SILVER (5% off)`;
+    if (pts >= 580) {
+      return `${Math.max(0, 1180 - pts)} pts for 1 Free GOLD Month`;
+    }
+    return `${Math.max(0, 580 - pts)} pts for 1 Free SILVER Month`;
   }
 
   loyaltyProgressPercent(): number {
-    const pts = this.activeLoyaltyPoints();
-    const target = this.nextTierTarget();
-    return Math.min(100, Math.round((pts / target) * 100));
+    const pts = Math.min(2500, Math.max(0, this.activeLoyaltyPoints()));
+    return Math.min(100, Math.round((pts / 2500) * 100));
   }
 
   planMonthlyFee(plan: 'FREE' | 'SILVER' | 'GOLD'): number {
@@ -383,6 +436,71 @@ export class AdminBillingComponent implements OnInit {
     return discounts[plan];
   }
 
+  newCycleEndDate(): string {
+    const d = new Date();
+    d.setMonth(d.getMonth() + 1);
+    return d.toISOString().slice(0, 10);
+  }
+
+  reservedProgressPercent(): number {
+    return Math.min(100, (Math.min(2500, Math.max(0, this.activeReservedPoints())) / 2500) * 100);
+  }
+
+  availableProgressPercent(): number {
+    const avail = Math.min(Math.max(0, this.activeAvailablePoints()), Math.max(0, 2500 - this.activeReservedPoints()));
+    return Math.min(100, (avail / 2500) * 100);
+  }
+
+  planRank(plan: 'FREE' | 'SILVER' | 'GOLD'): number {
+    return plan === 'GOLD' ? 2 : plan === 'SILVER' ? 1 : 0;
+  }
+
+  isPlanDowngradeLocked(targetPlan: 'FREE' | 'SILVER' | 'GOLD'): boolean {
+    const current = this.activePlan();
+    if (this.planRank(targetPlan) >= this.planRank(current)) return false;
+    const remDays = this.activeRemainingDays();
+    return current !== 'FREE' && (remDays === null || remDays > 0);
+  }
+
+  effectiveSubRedeemPoints(plan: 'FREE' | 'SILVER' | 'GOLD'): number {
+    if (!this.useSubPoints || plan === 'FREE') return 0;
+    const fee = this.planMonthlyFee(plan);
+    const maxForFee = Math.ceil(fee / 0.05);
+    return Math.min(Math.max(0, Math.floor(Number(this.subRedeemPoints || 0))), this.activeAvailablePoints(), maxForFee);
+  }
+
+  subPointsDiscount(plan: 'FREE' | 'SILVER' | 'GOLD'): number {
+    const fee = this.planMonthlyFee(plan);
+    const disc = Math.round(this.effectiveSubRedeemPoints(plan) * 0.05 * 100) / 100;
+    return Math.min(fee, disc);
+  }
+
+  subFinalAmount(plan: 'FREE' | 'SILVER' | 'GOLD'): number {
+    if (this.adminOverride) return 0;
+    return Math.max(0, Math.round((this.planMonthlyFee(plan) - this.subPointsDiscount(plan)) * 100) / 100);
+  }
+
+  subRemainingPointsAfter(plan: 'FREE' | 'SILVER' | 'GOLD'): number {
+    return Math.max(0, this.activeLoyaltyPoints() - this.effectiveSubRedeemPoints(plan));
+  }
+
+  formatCardNumberInput(val: string): void {
+    const digits = (val || '').replace(/\D/g, '').slice(0, 16);
+    this.cardNumber = digits.replace(/(.{4})/g, '$1 ').trim();
+  }
+
+  formatExpiryInput(val: string): void {
+    const digits = (val || '').replace(/\D/g, '').slice(0, 4);
+    this.cardExpiry = digits.length > 2 ? `${digits.slice(0, 2)}/${digits.slice(2)}` : digits;
+  }
+
+  fillTestCard(): void {
+    this.cardHolder = this.userMap().get(this.selectedDriverId) || 'Driver Mecanico';
+    this.cardNumber = '4532 1234 5678 4242';
+    this.cardExpiry = '12/28';
+    this.cardCvv = '123';
+  }
+
   requestPlanChange(plan: 'FREE' | 'SILVER' | 'GOLD'): void {
     if (!this.selectedDriverId) {
       this.toast.error('Select a driver first.');
@@ -392,11 +510,23 @@ export class AdminBillingComponent implements OnInit {
       this.toast.info(`Already subscribed to ${plan} plan.`);
       return;
     }
+    if (this.isPlanDowngradeLocked(plan)) {
+      this.toast.error(`Cannot downgrade from ${this.activePlan()} until ${this.activeEndDate() || 'end of cycle'}.`);
+      return;
+    }
     if (plan === 'FREE') {
       this.activatePlan('FREE');
       return;
     }
-    // Paid plans (SILVER / GOLD) require explicit confirmation before activating
+    // Reset checkout form cleanly for every paid plan upgrade
+    this.useSubPoints = false;
+    this.subRedeemPoints = 0;
+    this.adminOverride = false;
+    this.paymentMethod = 'EDINAR';
+    this.cardHolder = '';
+    this.cardNumber = '';
+    this.cardExpiry = '';
+    this.cardCvv = '';
     this.pendingPlan.set(plan);
   }
 
@@ -407,11 +537,35 @@ export class AdminBillingComponent implements OnInit {
   confirmPlanChange(): void {
     const plan = this.pendingPlan();
     if (!plan) return;
+    const finalAmt = this.subFinalAmount(plan);
+    const digits = this.cardNumber.replace(/\D/g, '');
+    if (finalAmt > 0 && !this.adminOverride) {
+      if (digits.length < 4) {
+        this.toast.error('Please enter card details (or click Fill Test Card).');
+        return;
+      }
+      if (!/^\d{2}\/\d{2}$/.test(this.cardExpiry.trim())) {
+        this.toast.error('Please enter a valid expiry date (MM/YY).');
+        return;
+      }
+      if (!/^\d{3}$/.test(this.cardCvv.trim())) {
+        this.toast.error('Please enter a valid 3-digit CVV.');
+        return;
+      }
+    }
+    const cardLast4 = !this.adminOverride && finalAmt > 0 && digits.length >= 4 ? digits.slice(-4) : undefined;
+    const method = this.adminOverride ? 'ADMIN_OVERRIDE' : finalAmt === 0 ? 'POINTS' : this.paymentMethod;
+    const redeemPts = this.effectiveSubRedeemPoints(plan);
     this.pendingPlan.set(null);
-    this.activatePlan(plan);
+    this.activatePlan(plan, redeemPts, method, cardLast4);
   }
 
-  activatePlan(plan: 'FREE' | 'SILVER' | 'GOLD'): void {
+  activatePlan(
+    plan: 'FREE' | 'SILVER' | 'GOLD',
+    redeemPoints = 0,
+    paymentMethod?: string,
+    cardLast4?: string,
+  ): void {
     if (!this.selectedDriverId) {
       this.toast.error('Select a driver first.');
       return;
@@ -427,14 +581,40 @@ export class AdminBillingComponent implements OnInit {
         plan,
         monthlyFee: this.planMonthlyFee(plan),
         autoRenew: plan !== 'FREE',
+        redeemPoints: redeemPoints > 0 ? redeemPoints : undefined,
+        paymentMethod,
+        cardLast4,
       })
       .subscribe({
         next: (sub) => {
           this.subSaving.set(false);
+          const redeemed = sub.pointsRedeemed ?? redeemPoints;
+          const remaining = sub.remainingPoints ?? sub.loyaltyPoints ?? this.activeLoyaltyPoints();
+          const cost = sub.plan === 'GOLD' ? 1180 : sub.plan === 'SILVER' ? 580 : 0;
+          const reserved = sub.reservedPoints ?? Math.min(remaining, cost);
+          const available = sub.availablePoints ?? Math.max(0, remaining - reserved);
           this.activePlan.set(sub.plan);
           this.activeDiscount.set(sub.discountPercent ?? 0);
-          this.activeLoyaltyPoints.set(sub.loyaltyPoints ?? this.activeLoyaltyPoints());
-          this.toast.success(`Roadside Pass ${sub.plan} activated (${sub.discountPercent}% discount)`);
+          this.activeLoyaltyPoints.set(remaining);
+          this.activeReservedPoints.set(reserved);
+          this.activeAvailablePoints.set(available);
+          this.activeEndDate.set(sub.endDate ?? null);
+          this.activeRemainingDays.set(sub.remainingDays ?? null);
+          this.activeSubscriptionId.set(sub.id ?? null);
+          this.subState.syncIfCurrentUser(this.selectedDriverId, sub);
+          if (this.isPlanDowngradeLocked(plan)) {
+      this.toast.error(`Cannot downgrade from ${this.activePlan()} until ${this.activeEndDate() || 'end of cycle'}.`);
+      return;
+    }
+    if (plan === 'FREE') {
+            this.toast.success(`Switched to FREE plan (${remaining} pts saved).`);
+          } else {
+            this.toast.success(
+              `Pass ${sub.plan} activated until ${sub.endDate} (${redeemed} pts redeemed, ${remaining} pts saved).`,
+            );
+          }
+          // Refresh driver subscription state cleanly
+          this.onDriverSelect(this.selectedDriverId);
         },
         error: (err) => {
           this.subSaving.set(false);
@@ -442,6 +622,22 @@ export class AdminBillingComponent implements OnInit {
           this.toast.error(msg);
         },
       });
+  }
+
+  downloadSubReceipt(): void {
+    const subId = this.activeSubscriptionId();
+    if (!subId) return;
+    this.api.downloadSubscriptionReceiptPdf(subId).subscribe({
+      next: (blob) => {
+        const url = window.URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `Recu_Abonnement_SUB-2026-${String(subId).padStart(3, '0')}.pdf`;
+        a.click();
+        window.URL.revokeObjectURL(url);
+      },
+      error: () => this.toast.error('Subscription receipt PDF unavailable.'),
+    });
   }
 
   onFilterProviderChange(providerId: number | string): void {
@@ -490,6 +686,7 @@ export class AdminBillingComponent implements OnInit {
         if (this.selectedDriverId === inv.driverId) {
           this.onDriverSelect(this.selectedDriverId);
         }
+        this.subState.syncIfCurrentUser(inv.driverId);
         this.load();
       },
       error: () => this.toast.error('Cannot pay this invoice'),

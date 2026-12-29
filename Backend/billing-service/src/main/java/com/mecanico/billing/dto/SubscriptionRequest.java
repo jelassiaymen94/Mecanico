@@ -3,6 +3,7 @@ package com.mecanico.billing.dto;
 import com.mecanico.billing.entity.PlanType;
 import com.mecanico.billing.entity.UserType;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.PositiveOrZero;
 
 import java.math.BigDecimal;
 
@@ -19,6 +20,15 @@ public class SubscriptionRequest {
     private BigDecimal monthlyFee;
 
     private Boolean autoRenew;
+
+    @PositiveOrZero(message = "Les points à utiliser doivent être positifs ou nuls")
+    private Integer redeemPoints;
+
+    /** EDINAR, ZITOUNA, BH, BNA, VISA_MASTERCARD, or ADMIN_OVERRIDE */
+    private String paymentMethod;
+
+    /** Last 4 digits only — never send or store full card numbers or CVV */
+    private String cardLast4;
 
     public SubscriptionRequest() {}
 
@@ -44,4 +54,13 @@ public class SubscriptionRequest {
 
     public Boolean getAutoRenew() { return autoRenew; }
     public void setAutoRenew(Boolean autoRenew) { this.autoRenew = autoRenew; }
+
+    public Integer getRedeemPoints() { return redeemPoints; }
+    public void setRedeemPoints(Integer redeemPoints) { this.redeemPoints = redeemPoints; }
+
+    public String getPaymentMethod() { return paymentMethod; }
+    public void setPaymentMethod(String paymentMethod) { this.paymentMethod = paymentMethod; }
+
+    public String getCardLast4() { return cardLast4; }
+    public void setCardLast4(String cardLast4) { this.cardLast4 = cardLast4; }
 }

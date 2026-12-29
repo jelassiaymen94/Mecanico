@@ -6,6 +6,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
+import java.nio.charset.StandardCharsets;
+
 /**
  * Resolves provider business names from provider-service protected by a Resilience4j CircuitBreaker.
  */
@@ -28,13 +30,25 @@ public class ProviderContactService {
         }
         ProviderServiceClient.ProviderSummaryDto provider = providerServiceClient.getProviderById(providerId);
         if (provider != null && provider.name() != null && !provider.name().isBlank()) {
-            String name = provider.name().trim();
+            String name = fixMojibake(provider.name().trim());
             if (provider.city() != null && !provider.city().isBlank()) {
-                return name + " — " + provider.city().trim();
+                return name + " — " + fixMojibake(provider.city().trim());
             }
             return name;
         }
         return resolveFallbackName(providerId);
+    }
+
+    /** Repairs UTF-8 bytes accidentally decoded as ISO-8859-1 (e.g. "DÃ©pannage" -> "Dépannage"). */
+    public static String fixMojibake(String text) {
+        if (text == null || (!text.contains("Ã") && !text.contains("Â"))) {
+            return text;
+        }
+        try {
+            return new String(text.getBytes(StandardCharsets.ISO_8859_1), StandardCharsets.UTF_8);
+        } catch (Exception ignored) {
+            return text;
+        }
     }
 
     public String getProviderNameFallback(Long providerId, Throwable cause) {

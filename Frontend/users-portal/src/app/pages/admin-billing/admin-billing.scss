@@ -134,8 +134,35 @@
 
 .billing-modal-card {
   width: 100%;
-  max-width: 440px;
+  max-width: 500px;
+  max-height: 92vh;
+  overflow-y: auto;
   border-radius: 12px;
   background: #fff;
   box-shadow: 0 20px 50px rgba(15, 23, 42, 0.2);
+}
+
+.sub-transition-box {
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  border-radius: 8px;
+  padding: 0.65rem 0.85rem;
+}
+
+.loyalty-bar-track {
+  display: flex;
+  height: 10px;
+  border-radius: 999px;
+  background: #e2e8f0;
+  overflow: hidden;
+}
+
+.loyalty-bar-reserved {
+  background: #d97706; /* amber / darker gold for locked renewal points */
+  transition: width 0.25s ease;
+}
+
+.loyalty-bar-available {
+  background: #facc15; /* bright yellow for spendable available points */
+  transition: width 0.25s ease;
 }

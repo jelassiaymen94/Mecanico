@@ -1,9 +1,10 @@
-import { Component, computed, HostListener, inject, signal } from '@angular/core';
+import { Component, computed, effect, HostListener, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { filter } from 'rxjs';
 import { AuthService } from '../core/auth.service';
 import { ROLE_LABELS } from '../core/models';
+import { UserSubscriptionStateService } from '../core/user-subscription-state.service';
 
 interface NavItem {
   label: string;
@@ -20,6 +21,7 @@ interface NavItem {
 })
 export class ShellComponent {
   readonly auth = inject(AuthService);
+  readonly subState = inject(UserSubscriptionStateService);
   private readonly router = inject(Router);
   readonly mobileOpen = signal(false);
   readonly profileMenuOpen = signal(false);
@@ -42,6 +44,12 @@ export class ShellComponent {
   ];
 
   constructor() {
+    // Automatically load/refresh subscription tier & loyalty points when logged-in user changes
+    effect(() => {
+      const userId = this.auth.user()?.id;
+      this.subState.refresh(userId);
+    });
+
     this.router.events
       .pipe(
         filter((event): event is NavigationEnd => event instanceof NavigationEnd),

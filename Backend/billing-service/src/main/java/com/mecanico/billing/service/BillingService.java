@@ -36,4 +36,6 @@ public interface BillingService {
     // Subscriptions
     SubscriptionResponse createSubscription(SubscriptionRequest request);
     SubscriptionResponse getActiveSubscription(Long userId);
+    SubscriptionResponse getSubscriptionById(Long id);
+    List<SubscriptionResponse> processExpiredSubscriptions();
 }

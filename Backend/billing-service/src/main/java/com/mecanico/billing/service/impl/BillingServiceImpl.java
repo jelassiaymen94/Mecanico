@@ -49,6 +49,9 @@ public class BillingServiceImpl implements BillingService {
     private static final BigDecimal POINT_VALUE_TND = BigDecimal.valueOf(0.05); // 100 points = 5 TND off
     private static final int SILVER_POINTS_THRESHOLD = 100;
     private static final int GOLD_POINTS_THRESHOLD = 300;
+    private static final int BASE_PAYMENT_POINTS = 10;
+    private static final BigDecimal PAYMENT_POINTS_RATE = BigDecimal.valueOf(0.10);
+    private static final int MAX_LOYALTY_POINTS = 2500;
     private static final DateTimeFormatter CSV_DATE_FMT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
 
     public BillingServiceImpl(QuoteRepository quoteRepository,
@@ -183,11 +186,20 @@ public class BillingServiceImpl implements BillingService {
         BigDecimal totalAfterPlanDiscount = subtotal.subtract(discountAmount).setScale(2, RoundingMode.HALF_UP);
 
         // Optional loyalty points redemption (100 points = 5 TND off -> 0.05 TND/point)
+        // Reserved points for next month's renewal CANNOT be spent.
         int pointsRedeemed = 0;
         BigDecimal pointsDiscount = BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
         if (request.getRedeemPoints() != null && request.getRedeemPoints() > 0 && activeSub.isPresent()) {
             Subscription sub = activeSub.get();
-            int available = sub.getLoyaltyPoints() != null ? sub.getLoyaltyPoints() : 0;
+            int totalPts = sub.getLoyaltyPoints() != null ? sub.getLoyaltyPoints() : 0;
+            int reservedPts = Math.min(totalPts, planRenewalPointsCost(sub.getPlan()));
+            int available = Math.max(0, totalPts - reservedPts);
+            if (request.getRedeemPoints() > available) {
+                throw new IllegalArgumentException(
+                        "Cannot redeem " + request.getRedeemPoints() + " pts: " + reservedPts
+                                + " pts are reserved for " + sub.getPlan() + " renewal. Available points: " + available + "."
+                );
+            }
             int redeemable = Math.min(request.getRedeemPoints(), available);
             if (redeemable > 0) {
                 BigDecimal rawPointsDiscount = BigDecimal.valueOf(redeemable)
@@ -200,10 +212,10 @@ public class BillingServiceImpl implements BillingService {
                     pointsDiscount = rawPointsDiscount;
                     pointsRedeemed = redeemable;
                 }
-                sub.setLoyaltyPoints(Math.max(0, available - pointsRedeemed));
+                sub.setLoyaltyPoints(Math.max(0, totalPts - pointsRedeemed));
                 subscriptionRepository.save(sub);
-                log.info("Redeemed {} loyalty points (-{} TND) for driver ID: {}",
-                        pointsRedeemed, pointsDiscount, request.getDriverId());
+                log.info("Redeemed {} loyalty points (-{} TND) for driver ID: {} (reserved: {} pts)",
+                        pointsRedeemed, pointsDiscount, request.getDriverId(), reservedPts);
             }
         }
 
@@ -335,12 +347,16 @@ public class BillingServiceImpl implements BillingService {
         return response;
     }
 
+    private int calculateEarnedPoints(BigDecimal paidAmount) {
+        if (paidAmount == null || paidAmount.compareTo(BigDecimal.ZERO) <= 0) {
+            return 0;
+        }
+        int bonus = paidAmount.multiply(PAYMENT_POINTS_RATE).setScale(0, RoundingMode.FLOOR).intValue();
+        return BASE_PAYMENT_POINTS + bonus;
+    }
+
     private void awardLoyaltyPointsAndUpgradeTier(Long driverId, BigDecimal paidTotal) {
         if (driverId == null || paidTotal == null || paidTotal.compareTo(BigDecimal.ZERO) <= 0) {
-            return;
-        }
-        int earnedPoints = paidTotal.setScale(0, RoundingMode.FLOOR).intValue();
-        if (earnedPoints <= 0) {
             return;
         }
 
@@ -352,30 +368,48 @@ public class BillingServiceImpl implements BillingService {
                         .plan(PlanType.FREE)
                         .monthlyFee(BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP))
                         .startDate(LocalDate.now())
-                        .endDate(LocalDate.now().plusYears(1))
+                        .endDate(LocalDate.now().plusMonths(1))
                         .status(SubscriptionStatus.ACTIVE)
                         .autoRenew(false)
                         .loyaltyPoints(0)
                         .build());
 
         int currentPoints = sub.getLoyaltyPoints() != null ? sub.getLoyaltyPoints() : 0;
-        int newTotalPoints = currentPoints + earnedPoints;
+        int rawEarned = calculateEarnedPoints(paidTotal);
+        int newTotalPoints = Math.min(MAX_LOYALTY_POINTS, currentPoints + rawEarned);
+        int earnedPoints = newTotalPoints - currentPoints;
         sub.setLoyaltyPoints(newTotalPoints);
 
         PlanType previousPlan = sub.getPlan();
+        boolean upgraded = false;
+        LocalDate today = LocalDate.now();
         if (newTotalPoints >= GOLD_POINTS_THRESHOLD && sub.getPlan() != PlanType.GOLD) {
             sub.setPlan(PlanType.GOLD);
-            log.info("Auto-upgraded driver {} subscription from {} to GOLD ({} loyalty points)",
-                    driverId, previousPlan, newTotalPoints);
+            sub.setStartDate(today);
+            sub.setEndDate(today.plusMonths(1));
+            upgraded = true;
+            log.info("Auto-upgraded driver {} subscription from {} to GOLD ({} loyalty points, valid until {})",
+                    driverId, previousPlan, newTotalPoints, sub.getEndDate());
         } else if (newTotalPoints >= SILVER_POINTS_THRESHOLD && sub.getPlan() == PlanType.FREE) {
             sub.setPlan(PlanType.SILVER);
-            log.info("Auto-upgraded driver {} subscription from {} to SILVER ({} loyalty points)",
-                    driverId, previousPlan, newTotalPoints);
+            sub.setStartDate(today);
+            sub.setEndDate(today.plusMonths(1));
+            upgraded = true;
+            log.info("Auto-upgraded driver {} subscription from {} to SILVER ({} loyalty points, valid until {})",
+                    driverId, previousPlan, newTotalPoints, sub.getEndDate());
         }
 
-        subscriptionRepository.save(sub);
-        log.info("Awarded {} loyalty points to driver {} (total: {} pts, plan: {})",
-                earnedPoints, driverId, newTotalPoints, sub.getPlan());
+        Subscription savedSub = subscriptionRepository.save(sub);
+        log.info("Awarded +{} loyalty points to driver {} for {} TND (total: {}/{} pts, plan: {})",
+                earnedPoints, driverId, paidTotal, newTotalPoints, MAX_LOYALTY_POINTS, savedSub.getPlan());
+
+        if (earnedPoints > 0) {
+            emailService.sendLoyaltyPointsEarnedEmail(
+                    driverId, paidTotal, earnedPoints, newTotalPoints, savedSub.getPlan().name());
+        }
+        if (upgraded) {
+            emailService.sendSubscriptionReceiptEmail(SubscriptionResponse.fromEntity(savedSub), earnedPoints);
+        }
     }
 
     @Override
@@ -561,69 +595,267 @@ public class BillingServiceImpl implements BillingService {
         UserType userType = request.getUserType() != null ? request.getUserType() : UserType.CLIENT;
         PlanType plan = request.getPlan();
 
-        // Check existing active subscription: prevent duplicate activation & preserve accumulated loyalty points
+        // Check existing active subscription: prevent duplicate same-plan activation, preserve accumulated loyalty points
         Optional<Subscription> existingOpt = subscriptionRepository
                 .findFirstByUserIdAndUserTypeAndStatus(userId, userType, SubscriptionStatus.ACTIVE);
 
-        int preservedPoints = 0;
+        int totalExistingPoints = 0;
+        int reservedExistingPoints = 0;
+        int availablePoints = 0;
         if (existingOpt.isPresent()) {
             Subscription existing = existingOpt.get();
-            if (existing.getPlan() == plan) {
+            boolean stillActiveCycle = existing.getEndDate() == null || existing.getEndDate().isAfter(LocalDate.now());
+            if (existing.getPlan() == plan && stillActiveCycle) {
                 throw new ConflictException(
                         "L'utilisateur possède déjà un abonnement actif sur le plan " + plan + "."
                 );
             }
-            preservedPoints = existing.getLoyaltyPoints() != null ? existing.getLoyaltyPoints() : 0;
+            // No mid-month downgrade allowed while active cycle is still running
+            if (stillActiveCycle && planRank(plan) < planRank(existing.getPlan())) {
+                throw new IllegalArgumentException(
+                        "Cannot downgrade from " + existing.getPlan() + " until " + existing.getEndDate() + "."
+                );
+            }
+            totalExistingPoints = existing.getLoyaltyPoints() != null ? existing.getLoyaltyPoints() : 0;
+            reservedExistingPoints = Math.min(totalExistingPoints, planRenewalPointsCost(existing.getPlan()));
+            availablePoints = Math.max(0, totalExistingPoints - reservedExistingPoints);
             existing.setStatus(SubscriptionStatus.CANCELLED);
             subscriptionRepository.save(existing);
-            log.info("Cancelled previous active subscription ID: {} (Plan: {}) for user: {} — preserving {} loyalty points",
-                    existing.getId(), existing.getPlan(), userId, preservedPoints);
+            log.info("Closed previous active subscription ID: {} (Plan: {}) for user: {} — total: {} pts, reserved: {} pts, available: {} pts",
+                    existing.getId(), existing.getPlan(), userId, totalExistingPoints, reservedExistingPoints, availablePoints);
         }
 
-        BigDecimal fee = request.getMonthlyFee();
-        if (fee == null) {
-            fee = switch (plan) {
-                case FREE -> BigDecimal.valueOf(0.00);
-                case SILVER -> BigDecimal.valueOf(29.00);
-                case GOLD -> BigDecimal.valueOf(59.00);
-            };
+        BigDecimal originalFee = request.getMonthlyFee();
+        if (originalFee == null) {
+            originalFee = defaultPlanFee(plan);
+        }
+        originalFee = originalFee.setScale(2, RoundingMode.HALF_UP);
+
+        // Flexible loyalty points redemption (100 pts = 5.00 TND -> 0.05 TND/pt), strictly capped at availablePoints
+        int requestedPoints = request.getRedeemPoints() != null ? Math.max(0, request.getRedeemPoints()) : 0;
+        if (plan != PlanType.FREE && requestedPoints > availablePoints) {
+            throw new IllegalArgumentException(
+                    "Cannot redeem " + requestedPoints + " pts: " + reservedExistingPoints
+                            + " pts are reserved for renewal. Available points: " + availablePoints + "."
+            );
         }
 
+        int pointsRedeemed = 0;
+        BigDecimal pointsDiscount = BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
+
+        if (plan != PlanType.FREE && requestedPoints > 0 && availablePoints > 0 && originalFee.compareTo(BigDecimal.ZERO) > 0) {
+            int maxRedeemableForFee = originalFee.divide(POINT_VALUE_TND, 0, RoundingMode.CEILING).intValue();
+            pointsRedeemed = Math.min(Math.min(requestedPoints, availablePoints), maxRedeemableForFee);
+            pointsDiscount = BigDecimal.valueOf(pointsRedeemed)
+                    .multiply(POINT_VALUE_TND)
+                    .setScale(2, RoundingMode.HALF_UP);
+            if (pointsDiscount.compareTo(originalFee) > 0) {
+                pointsDiscount = originalFee;
+            }
+        }
+
+        int remainingPoints = Math.max(0, totalExistingPoints - pointsRedeemed);
+        BigDecimal finalAmount = originalFee.subtract(pointsDiscount).max(BigDecimal.ZERO).setScale(2, RoundingMode.HALF_UP);
+
+        String normalizedMethod = normalizePaymentMethod(request.getPaymentMethod(), plan, finalAmount);
+        String sanitizedLast4 = sanitizeCardLast4(request.getCardLast4());
+        if ("ADMIN_OVERRIDE".equals(normalizedMethod)) {
+            sanitizedLast4 = null;
+            finalAmount = BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
+        }
+
+        // Award 10 pts + 10% of paid amount on paid subscription checkout (capped at 2500 pts)
+        int pointsEarnedOnSub = 0;
+        if (plan != PlanType.FREE && finalAmount.compareTo(BigDecimal.ZERO) > 0 && !"ADMIN_OVERRIDE".equals(normalizedMethod)) {
+            int beforeAdd = remainingPoints;
+            remainingPoints = Math.min(MAX_LOYALTY_POINTS, remainingPoints + calculateEarnedPoints(finalAmount));
+            pointsEarnedOnSub = remainingPoints - beforeAdd;
+        }
+
+        // Always start a fresh 1-month cycle starting today
         LocalDate now = LocalDate.now();
         Subscription subscription = Subscription.builder()
                 .userId(userId)
                 .userType(userType)
                 .plan(plan)
-                .monthlyFee(fee.setScale(2, RoundingMode.HALF_UP))
+                .monthlyFee(originalFee)
+                .originalFee(originalFee)
+                .pointsRedeemed(pointsRedeemed)
+                .pointsDiscount(pointsDiscount)
+                .finalAmount(finalAmount)
+                .paymentMethod(normalizedMethod)
+                .cardLast4(sanitizedLast4)
                 .startDate(now)
                 .endDate(now.plusMonths(1))
                 .status(SubscriptionStatus.ACTIVE)
-                .autoRenew(request.getAutoRenew() != null ? request.getAutoRenew() : true)
-                .loyaltyPoints(preservedPoints)
+                .autoRenew(request.getAutoRenew() != null ? request.getAutoRenew() : (plan != PlanType.FREE))
+                .loyaltyPoints(remainingPoints)
                 .build();
 
         Subscription saved = subscriptionRepository.save(subscription);
-        log.info("Activated subscription ID: {} for user: {} (Plan: {}, Preserved Loyalty Points: {})",
-                saved.getId(), userId, saved.getPlan(), saved.getLoyaltyPoints());
-        return SubscriptionResponse.fromEntity(saved);
+        log.info("Activated subscription ID: {} for user: {} (Plan: {}, Valid: {} -> {}, Redeemed: {} pts, Earned: +{} pts, Remaining: {} pts, Payment: {}{})",
+                saved.getId(), userId, saved.getPlan(), saved.getStartDate(), saved.getEndDate(),
+                pointsRedeemed, pointsEarnedOnSub, remainingPoints, normalizedMethod,
+                sanitizedLast4 != null ? " ****" + sanitizedLast4 : "");
+
+        SubscriptionResponse response = SubscriptionResponse.fromEntity(saved);
+        if (plan != PlanType.FREE) {
+            emailService.sendSubscriptionReceiptEmail(response, pointsEarnedOnSub);
+            if (pointsEarnedOnSub > 0) {
+                emailService.sendLoyaltyPointsEarnedEmail(
+                        userId, finalAmount, pointsEarnedOnSub, remainingPoints, saved.getPlan().name());
+            }
+        }
+        return response;
+    }
+
+    @Override
+    public SubscriptionResponse getActiveSubscription(Long userId) {
+        Optional<Subscription> activeOpt = subscriptionRepository
+                .findFirstByUserIdAndUserTypeAndStatus(userId, UserType.CLIENT, SubscriptionStatus.ACTIVE);
+
+        if (activeOpt.isEmpty()) {
+            return SubscriptionResponse.builder()
+                    .userId(userId)
+                    .userType(UserType.CLIENT)
+                    .plan(PlanType.FREE)
+                    .monthlyFee(BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP))
+                    .originalFee(BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP))
+                    .finalAmount(BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP))
+                    .startDate(LocalDate.now())
+                    .endDate(LocalDate.now().plusMonths(1))
+                    .status(SubscriptionStatus.ACTIVE)
+                    .autoRenew(false)
+                    .discountPercent(0)
+                    .loyaltyPoints(0)
+                    .build();
+        }
+
+        Subscription sub = activeOpt.get();
+        if (sub.getPlan() != PlanType.FREE && sub.getEndDate() != null && !sub.getEndDate().isAfter(LocalDate.now())) {
+            sub = handleEndOfMonthRenewal(sub);
+        }
+        return SubscriptionResponse.fromEntity(sub);
     }
 
     @Override
     @Transactional(readOnly = true)
-    public SubscriptionResponse getActiveSubscription(Long userId) {
-        return subscriptionRepository.findFirstByUserIdAndUserTypeAndStatus(userId, UserType.CLIENT, SubscriptionStatus.ACTIVE)
+    public SubscriptionResponse getSubscriptionById(Long id) {
+        return subscriptionRepository.findById(id)
                 .map(SubscriptionResponse::fromEntity)
-                .orElseGet(() -> SubscriptionResponse.builder()
-                        .userId(userId)
-                        .userType(UserType.CLIENT)
-                        .plan(PlanType.FREE)
-                        .monthlyFee(BigDecimal.valueOf(0.00).setScale(2, RoundingMode.HALF_UP))
-                        .startDate(LocalDate.now())
-                        .endDate(LocalDate.now().plusYears(1))
-                        .status(SubscriptionStatus.ACTIVE)
-                        .autoRenew(false)
-                        .discountPercent(0)
-                        .loyaltyPoints(0)
-                        .build());
+                .orElseThrow(() -> new ResourceNotFoundException("Abonnement introuvable avec l'ID: " + id));
+    }
+
+    @Override
+    public List<SubscriptionResponse> processExpiredSubscriptions() {
+        LocalDate today = LocalDate.now();
+        List<Subscription> activeSubs = subscriptionRepository.findByStatus(SubscriptionStatus.ACTIVE);
+        List<SubscriptionResponse> processed = new ArrayList<>();
+        for (Subscription sub : activeSubs) {
+            if (sub.getPlan() != PlanType.FREE && sub.getEndDate() != null && !sub.getEndDate().isAfter(today)) {
+                Subscription updated = handleEndOfMonthRenewal(sub);
+                processed.add(SubscriptionResponse.fromEntity(updated));
+            }
+        }
+        return processed;
+    }
+
+    private Subscription handleEndOfMonthRenewal(Subscription sub) {
+        LocalDate today = LocalDate.now();
+        int available = sub.getLoyaltyPoints() != null ? sub.getLoyaltyPoints() : 0;
+        int renewalCostPts = planRenewalPointsCost(sub.getPlan());
+        BigDecimal fee = defaultPlanFee(sub.getPlan());
+
+        if (available >= renewalCostPts && renewalCostPts > 0) {
+            int remaining = available - renewalCostPts;
+            sub.setLoyaltyPoints(remaining);
+            sub.setPointsRedeemed(renewalCostPts);
+            sub.setPointsDiscount(fee);
+            sub.setOriginalFee(fee);
+            sub.setFinalAmount(BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP));
+            sub.setPaymentMethod("POINTS");
+            sub.setCardLast4(null);
+            sub.setStartDate(today);
+            sub.setEndDate(today.plusMonths(1));
+            Subscription saved = subscriptionRepository.save(sub);
+            log.info("Auto-renewed {} subscription ID: {} for user: {} using {} pts (remaining: {} pts)",
+                    saved.getPlan(), saved.getId(), saved.getUserId(), renewalCostPts, remaining);
+            return saved;
+        }
+
+        // Not enough points -> downgrade to FREE while preserving ALL accumulated loyalty points
+        PlanType oldPlan = sub.getPlan();
+        sub.setStatus(SubscriptionStatus.EXPIRED);
+        subscriptionRepository.save(sub);
+
+        Subscription downgraded = Subscription.builder()
+                .userId(sub.getUserId())
+                .userType(sub.getUserType())
+                .plan(PlanType.FREE)
+                .monthlyFee(BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP))
+                .originalFee(BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP))
+                .pointsRedeemed(0)
+                .pointsDiscount(BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP))
+                .finalAmount(BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP))
+                .paymentMethod("FREE")
+                .startDate(today)
+                .endDate(today.plusMonths(1))
+                .status(SubscriptionStatus.ACTIVE)
+                .autoRenew(false)
+                .loyaltyPoints(available)
+                .build();
+
+        Subscription saved = subscriptionRepository.save(downgraded);
+        log.info("Downgraded expired {} subscription for user: {} to FREE (insufficient points: {}/{}) — preserved all {} pts",
+                oldPlan, sub.getUserId(), available, renewalCostPts, available);
+        return saved;
+    }
+
+    private int planRank(PlanType plan) {
+        return switch (plan) {
+            case FREE -> 0;
+            case SILVER -> 1;
+            case GOLD -> 2;
+        };
+    }
+
+    private BigDecimal defaultPlanFee(PlanType plan) {
+        return switch (plan) {
+            case FREE -> BigDecimal.valueOf(0.00).setScale(2, RoundingMode.HALF_UP);
+            case SILVER -> BigDecimal.valueOf(29.00).setScale(2, RoundingMode.HALF_UP);
+            case GOLD -> BigDecimal.valueOf(59.00).setScale(2, RoundingMode.HALF_UP);
+        };
+    }
+
+    private int planRenewalPointsCost(PlanType plan) {
+        return switch (plan) {
+            case FREE -> 0;
+            case SILVER -> 580; // 29.00 TND / 0.05
+            case GOLD -> 1180;  // 59.00 TND / 0.05
+        };
+    }
+
+    private String normalizePaymentMethod(String method, PlanType plan, BigDecimal finalAmount) {
+        if (plan == PlanType.FREE) return "FREE";
+        if (method != null && !method.isBlank()) {
+            return switch (method.trim().toUpperCase()) {
+                case "EDINAR", "E-DINAR" -> "EDINAR";
+                case "ZITOUNA" -> "ZITOUNA";
+                case "BH" -> "BH";
+                case "BNA" -> "BNA";
+                case "VISA_MASTERCARD", "VISA", "MASTERCARD" -> "VISA_MASTERCARD";
+                case "ADMIN_OVERRIDE" -> "ADMIN_OVERRIDE";
+                case "POINTS" -> "POINTS";
+                default -> method.trim().toUpperCase();
+            };
+        }
+        return finalAmount.compareTo(BigDecimal.ZERO) == 0 ? "POINTS" : "EDINAR";
+    }
+
+    private String sanitizeCardLast4(String cardLast4) {
+        if (cardLast4 == null || cardLast4.isBlank()) return null;
+        String digits = cardLast4.replaceAll("[^0-9]", "");
+        if (digits.isEmpty()) return null;
+        return digits.length() > 4 ? digits.substring(digits.length() - 4) : digits;
     }
 }

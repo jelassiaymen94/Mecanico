@@ -286,7 +286,19 @@ export class AdminPlatformApi {
     plan: 'FREE' | 'SILVER' | 'GOLD';
     discountPercent: number;
     monthlyFee: number;
+    originalFee?: number;
+    pointsRedeemed?: number;
+    pointsDiscount?: number;
+    finalAmount?: number;
+    remainingPoints?: number;
+    paymentMethod?: string;
+    cardLast4?: string;
+    startDate?: string;
+    endDate?: string;
+    remainingDays?: number;
     loyaltyPoints?: number;
+    reservedPoints?: number;
+    availablePoints?: number;
   }> {
     return this.http.get<{
       id: number;
@@ -294,7 +306,19 @@ export class AdminPlatformApi {
       plan: 'FREE' | 'SILVER' | 'GOLD';
       discountPercent: number;
       monthlyFee: number;
+      originalFee?: number;
+      pointsRedeemed?: number;
+      pointsDiscount?: number;
+      finalAmount?: number;
+      remainingPoints?: number;
+      paymentMethod?: string;
+      cardLast4?: string;
+      startDate?: string;
+      endDate?: string;
+      remainingDays?: number;
       loyaltyPoints?: number;
+      reservedPoints?: number;
+      availablePoints?: number;
     }>(`${this.gateway}/billing/subscriptions/user/${userId}`);
   }
 
@@ -304,13 +328,28 @@ export class AdminPlatformApi {
     plan: 'FREE' | 'SILVER' | 'GOLD';
     monthlyFee: number;
     autoRenew: boolean;
+    redeemPoints?: number;
+    paymentMethod?: string;
+    cardLast4?: string;
   }): Observable<{
     id: number;
     userId: number;
     plan: 'FREE' | 'SILVER' | 'GOLD';
     discountPercent: number;
     monthlyFee: number;
+    originalFee?: number;
+    pointsRedeemed?: number;
+    pointsDiscount?: number;
+    finalAmount?: number;
+    remainingPoints?: number;
+    paymentMethod?: string;
+    cardLast4?: string;
+    startDate?: string;
+    endDate?: string;
+    remainingDays?: number;
     loyaltyPoints?: number;
+    reservedPoints?: number;
+    availablePoints?: number;
   }> {
     return this.http.post<{
       id: number;
@@ -318,8 +357,24 @@ export class AdminPlatformApi {
       plan: 'FREE' | 'SILVER' | 'GOLD';
       discountPercent: number;
       monthlyFee: number;
+      originalFee?: number;
+      pointsRedeemed?: number;
+      pointsDiscount?: number;
+      finalAmount?: number;
+      remainingPoints?: number;
+      paymentMethod?: string;
+      cardLast4?: string;
+      startDate?: string;
+      endDate?: string;
+      remainingDays?: number;
       loyaltyPoints?: number;
+      reservedPoints?: number;
+      availablePoints?: number;
     }>(`${this.gateway}/billing/subscriptions`, payload);
+  }
+
+  downloadSubscriptionReceiptPdf(id: number): Observable<Blob> {
+    return this.http.get(`${this.gateway}/billing/subscriptions/${id}/pdf`, { responseType: 'blob' });
   }
 
   // Vehicles (MS1)

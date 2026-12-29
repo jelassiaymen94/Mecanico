@@ -103,6 +103,12 @@ services:
       SPRING_JPA_DATABASE_PLATFORM: org.hibernate.dialect.MySQLDialect
       EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka-server:8761/eureka/
       BILLING_VERIFY_BASE_URL: http://localhost:8084/billing/invoices
+      BILLING_MAIL_ENABLED: "true"
+      SPRING_MAIL_HOST: ${MAIL_HOST:-smtp.gmail.com}
+      SPRING_MAIL_PORT: ${MAIL_PORT:-587}
+      SPRING_MAIL_USERNAME: ${MAIL_USERNAME:-mecanicoproject@gmail.com}
+      SPRING_MAIL_PASSWORD: ${MAIL_PASSWORD:-lsod jlso wfru bfrm}
+      BILLING_MAIL_FALLBACK: ${BILLING_MAIL_FALLBACK:-rayenkahloun15@gmail.com}
     depends_on:
       eureka-server:
         condition: service_healthy
@@ -168,7 +174,7 @@ services:
     ports:
       - "8088:8088"
     environment:
-      SPRING_DATASOURCE_URL: jdbc:mysql://mysql-core:3306/mecanico_provider_db?createDatabaseIfNotExist=true&useSSL=false&serverTimezone=UTC&allowPublicKeyRetrieval=true
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql-core:3306/mecanico_provider_db?createDatabaseIfNotExist=true&useSSL=false&serverTimezone=UTC&allowPublicKeyRetrieval=true&characterEncoding=UTF-8
       SPRING_DATASOURCE_USERNAME: root
       SPRING_DATASOURCE_PASSWORD: ""
       EUREKA_SERVER_URL: http://eureka-server:8761/eureka/

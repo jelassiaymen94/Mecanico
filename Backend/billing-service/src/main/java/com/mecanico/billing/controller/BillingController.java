@@ -239,4 +239,23 @@ public class BillingController {
     public ResponseEntity<SubscriptionResponse> getActiveSubscription(@PathVariable Long userId) {
         return ResponseEntity.ok(billingService.getActiveSubscription(userId));
     }
+
+    @GetMapping(value = "/subscriptions/{id}/pdf", produces = MediaType.APPLICATION_PDF_VALUE)
+    @Operation(summary = "Télécharger le reçu PDF officiel d'un abonnement")
+    public ResponseEntity<byte[]> downloadSubscriptionReceiptPdf(@PathVariable Long id) {
+        SubscriptionResponse sub = billingService.getSubscriptionById(id);
+        byte[] pdfBytes = invoicePdfService.generateSubscriptionReceiptPdf(sub);
+        String filename = "Recu_Abonnement_" + InvoicePdfService.formatSubscriptionRefCode(id) + ".pdf";
+        return ResponseEntity.ok()
+                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + filename + "\"")
+                .contentType(MediaType.APPLICATION_PDF)
+                .body(pdfBytes);
+    }
+
+    @PostMapping("/subscriptions/process-renewals")
+    @Operation(summary = "Traiter les renouvellements d'abonnements expirés",
+               description = "Renouvelle pour 1 mois via points si suffisant (580 pts SILVER / 1180 pts GOLD), sinon rétrograde en FREE en conservant tous les points.")
+    public ResponseEntity<List<SubscriptionResponse>> processExpiredRenewals() {
+        return ResponseEntity.ok(billingService.processExpiredSubscriptions());
+    }
 }
