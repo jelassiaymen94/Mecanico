@@ -88,6 +88,10 @@ public class ServiceRequestService {
         if (request.getStatus() != RequestStatus.CREATED) {
             throw new RequestConflictException("Only requests in CREATED status can be updated");
         }
+        if (request.getMaintenanceWindow() != null && dto.scheduledAt() != null
+                && !request.getMaintenanceWindow().getStartsAt().equals(dto.scheduledAt())) {
+            throw new RequestConflictException("Change the schedule through its maintenance window");
+        }
 
         if (dto.title() != null) request.setTitle(dto.title());
         if (dto.description() != null) request.setDescription(dto.description());
@@ -102,8 +106,16 @@ public class ServiceRequestService {
 
     @Transactional
     public RequestDetailsDto changeStatus(Long id, ChangeStatusDto dto) {
+        return changeStatus(id, dto, false);
+    }
+
+    @Transactional
+    public RequestDetailsDto changeStatus(Long id, ChangeStatusDto dto, boolean force) {
         ServiceRequest request = findEntity(id);
-        transition(request, dto.newStatus(), dto.changedBy(), dto.comment());
+        transition(request, dto.newStatus(), dto.changedBy(), dto.comment(), force);
+        if (dto.newStatus() == RequestStatus.CANCELLED) {
+            detachFromMaintenanceWindow(request);
+        }
         return toDetails(repository.save(request));
     }
 
@@ -125,7 +137,16 @@ public class ServiceRequestService {
     public RequestDetailsDto cancel(Long id) {
         ServiceRequest request = findEntity(id);
         transition(request, RequestStatus.CANCELLED, "system", "Request cancelled");
+        detachFromMaintenanceWindow(request);
         return toDetails(repository.save(request));
+    }
+
+    private void detachFromMaintenanceWindow(ServiceRequest request) {
+        if (request.getMaintenanceWindow() == null) return;
+        if (request.getMaintenanceWindow().getStartsAt().equals(request.getScheduledAt())) {
+            request.setScheduledAt(null);
+        }
+        request.setMaintenanceWindow(null);
     }
 
     @Transactional(readOnly = true)
@@ -146,8 +167,12 @@ public class ServiceRequestService {
     }
 
     private void transition(ServiceRequest request, RequestStatus target, String changedBy, String comment) {
+        transition(request, target, changedBy, comment, false);
+    }
+
+    private void transition(ServiceRequest request, RequestStatus target, String changedBy, String comment, boolean force) {
         RequestStatus current = request.getStatus();
-        if (!current.canTransitionTo(target)) {
+        if (!force && !current.canTransitionTo(target)) {
             throw new InvalidStatusTransitionException(
                     "Cannot transition request from " + current + " to " + target);
         }
@@ -187,6 +212,7 @@ public class ServiceRequestService {
                 request.getCity(),
                 request.getAddress(),
                 request.getScheduledAt(),
+                request.getMaintenanceWindow() == null ? null : request.getMaintenanceWindow().getId(),
                 request.getCreatedAt(),
                 request.getUpdatedAt());
     }

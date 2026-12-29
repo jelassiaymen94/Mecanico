@@ -92,8 +92,10 @@ public class ServiceRequestController {
     @PutMapping("/{id}/status")
     @Operation(summary = "Change request status")
     public RequestDetailsDto changeStatus(
-            @PathVariable Long id, @Valid @RequestBody ChangeStatusDto dto) {
-        return service.changeStatus(id, dto);
+            @PathVariable Long id,
+            @Valid @RequestBody ChangeStatusDto dto,
+            @RequestParam(defaultValue = "false") boolean force) {
+        return service.changeStatus(id, dto, force);
     }
 
     @PutMapping("/{id}/assign/{providerId}")

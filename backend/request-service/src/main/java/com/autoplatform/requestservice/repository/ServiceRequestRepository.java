@@ -33,6 +33,9 @@ public interface ServiceRequestRepository extends JpaRepository<ServiceRequest, 
 
     Optional<ServiceRequest> findWithHistoryById(Long id);
 
+    List<ServiceRequest> findByMaintenanceWindowIdOrderByCreatedAtAsc(Long maintenanceWindowId);
+
     @Query("select r.status, count(r) from ServiceRequest r group by r.status")
     List<Object[]> countRequestsByStatus();
+
 }

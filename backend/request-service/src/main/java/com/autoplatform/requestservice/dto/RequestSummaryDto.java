@@ -19,6 +19,7 @@ public record RequestSummaryDto(
         String city,
         String address,
         LocalDateTime scheduledAt,
+        Long maintenanceWindowId,
         LocalDateTime createdAt,
         LocalDateTime updatedAt) {
 }
