@@ -101,13 +101,16 @@ services:
       # JWKS endpoint reached over the internal Docker network.
       KEYCLOAK_JWK_SET_URI: http://keycloak:8099/realms/mecanico/protocol/openid-connect/certs
       KEYCLOAK_CLIENT_ID: mecanico-api
-      # Email confirmations (listing created/updated/deleted) caught by Mailpit.
-      MAIL_ENABLED: "true"
-      MAIL_HOST: mailpit
-      MAIL_PORT: 1025
-      MAIL_SMTP_AUTH: "false"
-      MAIL_SMTP_STARTTLS: "false"
-      MAIL_FROM: no-reply@mecanico.tn
+      # Email confirmations (listing created/updated/deleted): reads root .env, defaults to Mailpit.
+      MAIL_ENABLED: ${MAIL_ENABLED:-true}
+      MAIL_HOST: ${MAIL_HOST:-mailpit}
+      MAIL_PORT: ${MAIL_PORT:-1025}
+      MAIL_USERNAME: ${MAIL_USERNAME:-}
+      MAIL_PASSWORD: ${MAIL_PASSWORD:-}
+      MAIL_SMTP_AUTH: ${MAIL_SMTP_AUTH:-false}
+      MAIL_SMTP_STARTTLS: ${MAIL_SMTP_STARTTLS:-false}
+      MAIL_FROM: ${MAIL_FROM:-no-reply@mecanico.tn}
+      MAIL_TIMEOUT_MS: ${MAIL_TIMEOUT_MS:-5000}
     ports:
       - "8085:8085"
 
@@ -136,13 +139,16 @@ services:
       # JWKS endpoint reached over the internal Docker network.
       KEYCLOAK_JWK_SET_URI: http://keycloak:8099/realms/mecanico/protocol/openid-connect/certs
       KEYCLOAK_CLIENT_ID: mecanico-api
-      # Email confirmation (dispatch request created) caught by Mailpit.
-      MAIL_ENABLED: "true"
-      MAIL_HOST: mailpit
-      MAIL_PORT: 1025
-      MAIL_SMTP_AUTH: "false"
-      MAIL_SMTP_STARTTLS: "false"
-      MAIL_FROM: no-reply@mecanico.tn
+      # Email confirmation (dispatch request created): reads root .env, defaults to Mailpit.
+      MAIL_ENABLED: ${MAIL_ENABLED:-true}
+      MAIL_HOST: ${MAIL_HOST:-mailpit}
+      MAIL_PORT: ${MAIL_PORT:-1025}
+      MAIL_USERNAME: ${MAIL_USERNAME:-}
+      MAIL_PASSWORD: ${MAIL_PASSWORD:-}
+      MAIL_SMTP_AUTH: ${MAIL_SMTP_AUTH:-false}
+      MAIL_SMTP_STARTTLS: ${MAIL_SMTP_STARTTLS:-false}
+      MAIL_FROM: ${MAIL_FROM:-no-reply@mecanico.tn}
+      MAIL_TIMEOUT_MS: ${MAIL_TIMEOUT_MS:-5000}
       # Real road routing: OSRM public servers (fallback to straight line if unreachable).
       DISPATCH_ROUTING_OSRM_URLS: https://router.project-osrm.org,https://routing.openstreetmap.de/routed-car
     ports:
