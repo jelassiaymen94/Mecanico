@@ -158,14 +158,16 @@ public class BillingController {
     // ==========================================
 
     @PutMapping("/invoices/{id}/pay")
-    @Operation(summary = "Marquer une facture comme payÃ©e (PAID)",
-               description = "Transition autorisÃ©e uniquement depuis les statuts PENDING ou ISSUED.")
+    @Operation(summary = "Marquer une facture comme payée (PAID)",
+               description = "Transition autorisée uniquement depuis PENDING ou ISSUED. Accepte un paramètre optionnel redeemPoints.")
     @ApiResponses({
-            @ApiResponse(responseCode = "200", description = "Facture marquÃ©e comme PAID"),
+            @ApiResponse(responseCode = "200", description = "Facture marquée comme PAID"),
             @ApiResponse(responseCode = "409", description = "Transition de statut interdite")
     })
-    public ResponseEntity<InvoiceResponse> payInvoice(@PathVariable Long id) {
-        return ResponseEntity.ok(billingService.markAsPaid(id));
+    public ResponseEntity<InvoiceResponse> payInvoice(
+            @PathVariable Long id,
+            @RequestParam(required = false) Integer redeemPoints) {
+        return ResponseEntity.ok(billingService.markAsPaid(id, redeemPoints));
     }
 
     @PostMapping("/invoices/{id}/refund")

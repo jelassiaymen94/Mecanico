@@ -192,7 +192,8 @@ public class BillingServiceImpl implements BillingService {
         if (request.getRedeemPoints() != null && request.getRedeemPoints() > 0 && activeSub.isPresent()) {
             Subscription sub = activeSub.get();
             int totalPts = sub.getLoyaltyPoints() != null ? sub.getLoyaltyPoints() : 0;
-            int reservedPts = Math.min(totalPts, planRenewalPointsCost(sub.getPlan()));
+            int renewalCost = planRenewalPointsCost(sub.getPlan());
+            int reservedPts = (renewalCost > 0 && totalPts >= renewalCost) ? renewalCost : 0;
             int available = Math.max(0, totalPts - reservedPts);
             if (request.getRedeemPoints() > available) {
                 throw new IllegalArgumentException(
@@ -323,6 +324,11 @@ public class BillingServiceImpl implements BillingService {
 
     @Override
     public InvoiceResponse markAsPaid(Long id) {
+        return markAsPaid(id, null);
+    }
+
+    @Override
+    public InvoiceResponse markAsPaid(Long id, Integer redeemPoints) {
         Invoice invoice = invoiceRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Facture introuvable avec l'ID: " + id));
 
@@ -330,8 +336,47 @@ public class BillingServiceImpl implements BillingService {
         if (invoice.getStatus() != InvoiceStatus.PENDING && invoice.getStatus() != InvoiceStatus.ISSUED) {
             throw new InvalidStatusTransitionException(
                     "Transition interdite: impossible de payer une facture avec le statut '" + invoice.getStatus()
-                            + "'. Seules les factures PENDING ou ISSUED peuvent Ãªtre payÃ©es."
+                            + "'. Seules les factures PENDING ou ISSUED peuvent être payées."
             );
+        }
+
+        // Optional driver-side loyalty points redemption at payment time (100 pts = 5.00 TND off)
+        if (redeemPoints != null && redeemPoints > 0) {
+            Subscription sub = subscriptionRepository
+                    .findFirstByUserIdAndUserTypeAndStatus(invoice.getDriverId(), UserType.CLIENT, SubscriptionStatus.ACTIVE)
+                    .orElseThrow(() -> new IllegalArgumentException("No active subscription/loyalty balance found."));
+            int totalPts = sub.getLoyaltyPoints() != null ? sub.getLoyaltyPoints() : 0;
+            int renewalCost = planRenewalPointsCost(sub.getPlan());
+            int reservedPts = (renewalCost > 0 && totalPts >= renewalCost) ? renewalCost : 0;
+            int available = Math.max(0, totalPts - reservedPts);
+            if (redeemPoints > available) {
+                throw new IllegalArgumentException(
+                        "Cannot redeem " + redeemPoints + " pts: " + reservedPts
+                                + " pts are reserved for " + sub.getPlan() + " renewal. Available points: " + available + "."
+                );
+            }
+            BigDecimal currentTotal = invoice.getTotal() != null ? invoice.getTotal() : BigDecimal.ZERO;
+            BigDecimal discount = BigDecimal.valueOf(redeemPoints)
+                    .multiply(POINT_VALUE_TND)
+                    .setScale(2, RoundingMode.HALF_UP);
+            int actualRedeemed = redeemPoints;
+            if (discount.compareTo(currentTotal) > 0) {
+                discount = currentTotal;
+                actualRedeemed = currentTotal.divide(POINT_VALUE_TND, 0, RoundingMode.DOWN).intValue();
+            }
+            BigDecimal newTotal = currentTotal.subtract(discount).max(BigDecimal.ZERO).setScale(2, RoundingMode.HALF_UP);
+            BigDecimal rate = invoice.getCommissionRate() != null ? invoice.getCommissionRate() : DEFAULT_COMMISSION_RATE;
+            BigDecimal newCommission = newTotal.multiply(rate).setScale(2, RoundingMode.HALF_UP);
+            BigDecimal newPayout = newTotal.subtract(newCommission).setScale(2, RoundingMode.HALF_UP);
+
+            invoice.setTotal(newTotal);
+            invoice.setCommissionAmount(newCommission);
+            invoice.setProviderPayout(newPayout);
+
+            sub.setLoyaltyPoints(Math.max(0, totalPts - actualRedeemed));
+            subscriptionRepository.save(sub);
+            log.info("Driver {} redeemed {} pts (-{} TND) paying invoice {} (new total: {} TND)",
+                    invoice.getDriverId(), actualRedeemed, discount, id, newTotal);
         }
 
         invoice.setStatus(InvoiceStatus.PAID);
@@ -339,7 +384,7 @@ public class BillingServiceImpl implements BillingService {
         Invoice updated = invoiceRepository.save(invoice);
         log.info("Invoice {} successfully transitioned to PAID at {}", id, updated.getPaidAt());
 
-        // Award loyalty points: 10 points per 10 TND paid (floor(total)) and auto-upgrade tier
+        // Award loyalty points: 10 + floor(finalPaidAmount * 0.10), capped at 2500 pts
         awardLoyaltyPointsAndUpgradeTier(updated.getDriverId(), updated.getTotal());
 
         InvoiceResponse response = InvoiceResponse.fromEntity(updated);
@@ -380,25 +425,7 @@ public class BillingServiceImpl implements BillingService {
         int earnedPoints = newTotalPoints - currentPoints;
         sub.setLoyaltyPoints(newTotalPoints);
 
-        PlanType previousPlan = sub.getPlan();
-        boolean upgraded = false;
-        LocalDate today = LocalDate.now();
-        if (newTotalPoints >= GOLD_POINTS_THRESHOLD && sub.getPlan() != PlanType.GOLD) {
-            sub.setPlan(PlanType.GOLD);
-            sub.setStartDate(today);
-            sub.setEndDate(today.plusMonths(1));
-            upgraded = true;
-            log.info("Auto-upgraded driver {} subscription from {} to GOLD ({} loyalty points, valid until {})",
-                    driverId, previousPlan, newTotalPoints, sub.getEndDate());
-        } else if (newTotalPoints >= SILVER_POINTS_THRESHOLD && sub.getPlan() == PlanType.FREE) {
-            sub.setPlan(PlanType.SILVER);
-            sub.setStartDate(today);
-            sub.setEndDate(today.plusMonths(1));
-            upgraded = true;
-            log.info("Auto-upgraded driver {} subscription from {} to SILVER ({} loyalty points, valid until {})",
-                    driverId, previousPlan, newTotalPoints, sub.getEndDate());
-        }
-
+        // Paying an invoice ONLY awards loyalty points — it never automatically upgrades the subscription tier.
         Subscription savedSub = subscriptionRepository.save(sub);
         log.info("Awarded +{} loyalty points to driver {} for {} TND (total: {}/{} pts, plan: {})",
                 earnedPoints, driverId, paidTotal, newTotalPoints, MAX_LOYALTY_POINTS, savedSub.getPlan());
@@ -406,9 +433,6 @@ public class BillingServiceImpl implements BillingService {
         if (earnedPoints > 0) {
             emailService.sendLoyaltyPointsEarnedEmail(
                     driverId, paidTotal, earnedPoints, newTotalPoints, savedSub.getPlan().name());
-        }
-        if (upgraded) {
-            emailService.sendSubscriptionReceiptEmail(SubscriptionResponse.fromEntity(savedSub), earnedPoints);
         }
     }
 
@@ -602,6 +626,7 @@ public class BillingServiceImpl implements BillingService {
         int totalExistingPoints = 0;
         int reservedExistingPoints = 0;
         int availablePoints = 0;
+        boolean upgradingFromActiveSilver = false;
         if (existingOpt.isPresent()) {
             Subscription existing = existingOpt.get();
             boolean stillActiveCycle = existing.getEndDate() == null || existing.getEndDate().isAfter(LocalDate.now());
@@ -616,8 +641,10 @@ public class BillingServiceImpl implements BillingService {
                         "Cannot downgrade from " + existing.getPlan() + " until " + existing.getEndDate() + "."
                 );
             }
+            upgradingFromActiveSilver = stillActiveCycle && existing.getPlan() == PlanType.SILVER && plan == PlanType.GOLD;
             totalExistingPoints = existing.getLoyaltyPoints() != null ? existing.getLoyaltyPoints() : 0;
-            reservedExistingPoints = Math.min(totalExistingPoints, planRenewalPointsCost(existing.getPlan()));
+            int renewalCost = planRenewalPointsCost(existing.getPlan());
+            reservedExistingPoints = (renewalCost > 0 && totalExistingPoints >= renewalCost) ? renewalCost : 0;
             availablePoints = Math.max(0, totalExistingPoints - reservedExistingPoints);
             existing.setStatus(SubscriptionStatus.CANCELLED);
             subscriptionRepository.save(existing);
@@ -631,6 +658,12 @@ public class BillingServiceImpl implements BillingService {
         }
         originalFee = originalFee.setScale(2, RoundingMode.HALF_UP);
 
+        // 50% SILVER Upgrade Credit (-14.50 TND = 50% of 29.00 TND) when active SILVER upgrades to GOLD
+        BigDecimal silverUpgradeDiscount = upgradingFromActiveSilver
+                ? BigDecimal.valueOf(14.50).setScale(2, RoundingMode.HALF_UP)
+                : BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
+        BigDecimal feeAfterSilverCredit = originalFee.subtract(silverUpgradeDiscount).max(BigDecimal.ZERO).setScale(2, RoundingMode.HALF_UP);
+
         // Flexible loyalty points redemption (100 pts = 5.00 TND -> 0.05 TND/pt), strictly capped at availablePoints
         int requestedPoints = request.getRedeemPoints() != null ? Math.max(0, request.getRedeemPoints()) : 0;
         if (plan != PlanType.FREE && requestedPoints > availablePoints) {
@@ -643,19 +676,19 @@ public class BillingServiceImpl implements BillingService {
         int pointsRedeemed = 0;
         BigDecimal pointsDiscount = BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
 
-        if (plan != PlanType.FREE && requestedPoints > 0 && availablePoints > 0 && originalFee.compareTo(BigDecimal.ZERO) > 0) {
-            int maxRedeemableForFee = originalFee.divide(POINT_VALUE_TND, 0, RoundingMode.CEILING).intValue();
+        if (plan != PlanType.FREE && requestedPoints > 0 && availablePoints > 0 && feeAfterSilverCredit.compareTo(BigDecimal.ZERO) > 0) {
+            int maxRedeemableForFee = feeAfterSilverCredit.divide(POINT_VALUE_TND, 0, RoundingMode.CEILING).intValue();
             pointsRedeemed = Math.min(Math.min(requestedPoints, availablePoints), maxRedeemableForFee);
             pointsDiscount = BigDecimal.valueOf(pointsRedeemed)
                     .multiply(POINT_VALUE_TND)
                     .setScale(2, RoundingMode.HALF_UP);
-            if (pointsDiscount.compareTo(originalFee) > 0) {
-                pointsDiscount = originalFee;
+            if (pointsDiscount.compareTo(feeAfterSilverCredit) > 0) {
+                pointsDiscount = feeAfterSilverCredit;
             }
         }
 
         int remainingPoints = Math.max(0, totalExistingPoints - pointsRedeemed);
-        BigDecimal finalAmount = originalFee.subtract(pointsDiscount).max(BigDecimal.ZERO).setScale(2, RoundingMode.HALF_UP);
+        BigDecimal finalAmount = feeAfterSilverCredit.subtract(pointsDiscount).max(BigDecimal.ZERO).setScale(2, RoundingMode.HALF_UP);
 
         String normalizedMethod = normalizePaymentMethod(request.getPaymentMethod(), plan, finalAmount);
         String sanitizedLast4 = sanitizeCardLast4(request.getCardLast4());
@@ -680,6 +713,7 @@ public class BillingServiceImpl implements BillingService {
                 .plan(plan)
                 .monthlyFee(originalFee)
                 .originalFee(originalFee)
+                .silverUpgradeDiscount(silverUpgradeDiscount)
                 .pointsRedeemed(pointsRedeemed)
                 .pointsDiscount(pointsDiscount)
                 .finalAmount(finalAmount)

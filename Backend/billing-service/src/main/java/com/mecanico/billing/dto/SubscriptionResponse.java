@@ -16,6 +16,7 @@ public class SubscriptionResponse {
     private PlanType plan;
     private BigDecimal monthlyFee;
     private BigDecimal originalFee;
+    private BigDecimal silverUpgradeDiscount;
     private Integer pointsRedeemed;
     private BigDecimal pointsDiscount;
     private BigDecimal finalAmount;
@@ -55,7 +56,7 @@ public class SubscriptionResponse {
         this.loyaltyPoints = loyaltyPoints != null ? loyaltyPoints : 0;
         this.remainingPoints = this.loyaltyPoints;
         int cost = renewalCostForPlan(plan);
-        this.reservedPoints = Math.min(this.loyaltyPoints, cost);
+        this.reservedPoints = (cost > 0 && this.loyaltyPoints >= cost) ? cost : 0;
         this.availablePoints = Math.max(0, this.loyaltyPoints - this.reservedPoints);
         this.startDate = startDate;
         this.endDate = endDate;
@@ -94,12 +95,13 @@ public class SubscriptionResponse {
                 pts
         );
         res.setOriginalFee(subscription.getOriginalFee() != null ? subscription.getOriginalFee() : subscription.getMonthlyFee());
+        res.setSilverUpgradeDiscount(subscription.getSilverUpgradeDiscount() != null ? subscription.getSilverUpgradeDiscount() : BigDecimal.ZERO);
         res.setPointsRedeemed(subscription.getPointsRedeemed() != null ? subscription.getPointsRedeemed() : 0);
         res.setPointsDiscount(subscription.getPointsDiscount() != null ? subscription.getPointsDiscount() : BigDecimal.ZERO);
         res.setFinalAmount(subscription.getFinalAmount() != null ? subscription.getFinalAmount() : subscription.getMonthlyFee());
         res.setRemainingPoints(pts);
         int cost = renewalCostForPlan(subscription.getPlan());
-        int reserved = Math.min(pts, cost);
+        int reserved = (cost > 0 && pts >= cost) ? cost : 0;
         res.setReservedPoints(reserved);
         res.setAvailablePoints(Math.max(0, pts - reserved));
         res.setPaymentMethod(subscription.getPaymentMethod());
@@ -179,6 +181,9 @@ public class SubscriptionResponse {
 
     public BigDecimal getOriginalFee() { return originalFee; }
     public void setOriginalFee(BigDecimal originalFee) { this.originalFee = originalFee; }
+
+    public BigDecimal getSilverUpgradeDiscount() { return silverUpgradeDiscount; }
+    public void setSilverUpgradeDiscount(BigDecimal silverUpgradeDiscount) { this.silverUpgradeDiscount = silverUpgradeDiscount; }
 
     public Integer getPointsRedeemed() { return pointsRedeemed; }
     public void setPointsRedeemed(Integer pointsRedeemed) { this.pointsRedeemed = pointsRedeemed; }

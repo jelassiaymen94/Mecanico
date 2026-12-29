@@ -1,0 +1,316 @@
+<div class="page-header">
+  <div>
+    <span class="eyebrow">My Account</span>
+    <h1>My Billing &amp; Subscription</h1>
+    <p>Track your Roadside Pass, loyalty points, receipts, and pay pending assistance invoices with optional points remise.</p>
+  </div>
+</div>
+
+<!-- LOYALTY & CURRENT SUBSCRIPTION SUMMARY -->
+<div class="row g-3 mb-4">
+  <div class="col-lg-7">
+    <div class="surface p-4 h-100">
+      <div class="d-flex justify-content-between align-items-center mb-2">
+        <div>
+          <div class="small fw-semibold text-uppercase text-muted">Loyalty Points Balance</div>
+          <div class="d-flex align-items-center gap-2 mt-1">
+            <span class="fs-3 fw-bold">{{ loyaltyPoints() }} pts</span>
+            <span class="badge text-bg-info text-dark">{{ availablePoints() }} pts spendable</span>
+          </div>
+        </div>
+        <div class="text-end small text-muted">
+          <div>100 pts = 5.00 TND off</div>
+          <div>+10 pts + 10% per payment</div>
+        </div>
+      </div>
+
+      <div class="loyalty-bar-track my-3" role="progressbar" aria-valuemin="0" aria-valuemax="2500">
+        <div class="loyalty-bar-reserved" [style.width.%]="reservedProgressPercent()"></div>
+        <div class="loyalty-bar-available" [style.width.%]="availableProgressPercent()"></div>
+      </div>
+
+      <div class="d-flex justify-content-between small flex-wrap gap-1">
+        @if (reservedPoints() > 0) {
+          <span>
+            <strong style="color: #b45309;">{{ reservedPoints() }} pts reserved ({{ plan() }} renewal)</strong>
+            ·
+            <strong style="color: #a16207;">{{ availablePoints() }} pts available</strong>
+          </span>
+        } @else {
+          <span class="text-muted">
+            <strong>0 pts reserved</strong> · <strong>{{ availablePoints() }} pts available</strong>
+            @if (plan() !== 'FREE') {
+              <span> (need {{ renewalCostForPlan(plan()) }} pts to lock auto-renewal)</span>
+            }
+          </span>
+        }
+        <span class="fw-semibold text-muted">{{ loyaltyPoints() }} / 2500 pts</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-5">
+    <div class="surface p-4 h-100 d-flex flex-column justify-content-between">
+      <div>
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <span class="small fw-semibold text-uppercase text-muted">Current Roadside Pass</span>
+          <span class="badge"
+                [class.text-bg-warning]="plan() === 'GOLD'"
+                [class.text-bg-secondary]="plan() === 'SILVER'"
+                [class.text-bg-light]="plan() === 'FREE'"
+                [class.border]="plan() === 'FREE'"
+                [class.text-dark]="plan() !== 'SILVER'">
+            {{ plan() }} · -{{ discountPercent() }}%
+          </span>
+        </div>
+        @if (plan() !== 'FREE' && endDate()) {
+          <div class="small text-muted">
+            Valid until <strong>{{ endDate() }}</strong>
+            @if (remainingDays() !== null) {
+              <span> ({{ remainingDays() }} days left)</span>
+            }
+          </div>
+        } @else {
+          <div class="small text-muted">Standard pay-per-use tariff (0% discount).</div>
+        }
+      </div>
+
+      <div class="d-flex flex-wrap gap-2 mt-3">
+        @if (plan() !== 'FREE' && subscriptionId()) {
+          <button type="button" class="btn btn-outline-secondary btn-sm" (click)="downloadSubReceipt()">
+            <i class="bi bi-file-earmark-pdf me-1"></i> Receipt PDF
+          </button>
+        }
+        @if (plan() === 'FREE') {
+          <button type="button" class="btn btn-brand btn-sm" (click)="openUpgradeModal('SILVER')">
+            Upgrade SILVER (29 TND)
+          </button>
+        }
+        @if (plan() !== 'GOLD') {
+          <button type="button" class="btn btn-warning btn-sm fw-semibold" (click)="openUpgradeModal('GOLD')">
+            Upgrade GOLD (59 TND)
+          </button>
+        }
+        @if (isDowngradeLocked('FREE')) {
+          <span class="small text-muted align-self-center">
+            <i class="bi bi-lock-fill me-1"></i>Locked until {{ endDate() }}
+          </span>
+        }
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- MY INVOICES & RECEIPTS -->
+<div class="surface">
+  <div class="surface-header">
+    <h5 class="mb-0 fw-bold">My Invoices &amp; Receipts</h5>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-app align-middle">
+      <thead>
+        <tr>
+          <th>Reference</th>
+          <th>Provider</th>
+          <th>Subtotal</th>
+          <th>Discount</th>
+          <th>Total</th>
+          <th>Status</th>
+          <th class="text-end">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        @if (loading()) {
+          <tr><td colspan="7" class="text-center py-4 text-muted">Loading your invoices…</td></tr>
+        } @else if (invoices().length === 0) {
+          <tr><td colspan="7" class="text-center py-4 text-muted">No invoices yet.</td></tr>
+        } @else {
+          @for (inv of invoices(); track inv.id) {
+            <tr>
+              <td>
+                <strong>{{ inv.status === 'REFUNDED' ? 'AV' : 'FAC' }}-2026-{{ inv.id.toString().padStart(3, '0') }}</strong>
+                <div class="small text-muted">{{ inv.status === 'REFUNDED' ? 'Credit note' : 'Roadside assistance' }}</div>
+              </td>
+              <td>{{ providerMap().get(inv.providerId) || 'Garage Partenaire Mecanico' }}</td>
+              <td>{{ inv.subtotal | number: '1.2-2' }} TND</td>
+              <td class="text-success">-{{ inv.discountAmount | number: '1.2-2' }} TND</td>
+              <td><strong>{{ inv.total | number: '1.2-2' }} TND</strong></td>
+              <td><span class="badge text-bg-dark">{{ inv.status }}</span></td>
+              <td class="text-end d-flex justify-content-end gap-1">
+                @if (inv.status === 'PENDING' || inv.status === 'ISSUED') {
+                  <button type="button" class="btn btn-brand btn-sm" (click)="openPayModal(inv)">
+                    <i class="bi bi-credit-card me-1"></i> Pay Now
+                  </button>
+                }
+                <button type="button" class="btn btn-outline-secondary btn-sm" (click)="downloadPdf(inv)" title="Download PDF">
+                  <i class="bi bi-file-earmark-pdf"></i>
+                </button>
+              </td>
+            </tr>
+          }
+        }
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- PAY INVOICE MODAL -->
+@if (payTarget(); as inv) {
+  <div class="billing-modal-backdrop" (click)="closePayModal()">
+    <div class="billing-modal-card surface p-4" (click)="$event.stopPropagation()">
+      <div class="d-flex justify-content-between align-items-start mb-2">
+        <div>
+          <h5 class="fw-bold mb-0">Pay Invoice</h5>
+          <div class="small text-muted">FAC-2026-{{ inv.id.toString().padStart(3, '0') }} · {{ providerMap().get(inv.providerId) || 'Garage Partenaire Mecanico' }}</div>
+        </div>
+        <button type="button" class="btn-close" aria-label="Close" (click)="closePayModal()"></button>
+      </div>
+
+      <div class="border rounded p-2 px-3 mb-3 bg-light">
+        <div class="form-check form-switch d-flex justify-content-between align-items-center ps-0 mb-1">
+          <label class="form-check-label small fw-semibold" for="useInvPts">
+            Apply Loyalty Points (Remise)
+          </label>
+          <input class="form-check-input ms-0" type="checkbox" id="useInvPts" [(ngModel)]="useInvoicePoints" [disabled]="availablePoints() <= 0" />
+        </div>
+        @if (useInvoicePoints) {
+          <div class="d-flex align-items-center gap-2 mt-2">
+            <input type="number" class="form-control form-control-sm" min="0" [max]="availablePoints()" step="10" [(ngModel)]="invoiceRedeemPoints" />
+            <span class="small text-muted text-nowrap">/ {{ availablePoints() }} available</span>
+          </div>
+        }
+        <div class="small text-muted mt-1" style="font-size: 0.74rem;">
+          @if (reservedPoints() > 0) {
+            <span>{{ reservedPoints() }} pts reserved for {{ plan() }} renewal. You can spend up to {{ availablePoints() }} pts right now.</span>
+          } @else {
+            <span>0 pts reserved · {{ availablePoints() }} pts available (100 pts = 5.00 TND off).</span>
+          }
+        </div>
+      </div>
+
+      <div class="sim-summary mb-3">
+        <div class="sim-row"><span>Invoice Amount</span><span>{{ inv.total | number: '1.2-2' }} TND</span></div>
+        @if (invoicePointsDiscount() > 0) {
+          <div class="sim-row text-success"><span>Points Discount ({{ effectiveInvoicePoints() }} pts)</span><span>-{{ invoicePointsDiscount() | number: '1.2-2' }} TND</span></div>
+        }
+        <hr class="my-2" />
+        <div class="d-flex justify-content-between align-items-center fw-bold">
+          <span>Final Amount Due</span>
+          <span class="fs-5 text-danger">{{ invoiceFinalDue() | number: '1.2-2' }} TND</span>
+        </div>
+      </div>
+
+      @if (invoiceFinalDue() > 0) {
+        <div class="mb-3">
+          <div class="d-flex justify-content-between align-items-center mb-2">
+            <span class="small fw-semibold text-uppercase text-muted">Tunisian Payment Method</span>
+            <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" (click)="fillTestCard()">Fill Test Card</button>
+          </div>
+          <div class="d-flex flex-wrap gap-1 mb-2">
+            @for (pm of paymentMethods; track pm.id) {
+              <button type="button" class="btn btn-sm" [class.btn-danger]="paymentMethod === pm.id" [class.btn-outline-secondary]="paymentMethod !== pm.id" (click)="paymentMethod = pm.id">
+                {{ pm.label }}
+              </button>
+            }
+          </div>
+          <div class="row g-2">
+            <div class="col-12"><input type="text" class="form-control form-control-sm" name="payCardHolder" autocomplete="off" placeholder="Cardholder Name" [(ngModel)]="cardHolder" /></div>
+            <div class="col-12"><input type="text" class="form-control form-control-sm" name="payCardNumber" autocomplete="off" placeholder="XXXX XXXX XXXX XXXX" [ngModel]="cardNumber" (ngModelChange)="formatCardNumberInput($event)" maxlength="19" /></div>
+            <div class="col-6"><input type="text" class="form-control form-control-sm" name="payCardExpiry" autocomplete="off" placeholder="MM/YY" [ngModel]="cardExpiry" (ngModelChange)="formatExpiryInput($event)" maxlength="5" /></div>
+            <div class="col-6"><input type="password" class="form-control form-control-sm" name="payCardCvv" autocomplete="new-password" placeholder="CVV (3 digits)" [(ngModel)]="cardCvv" maxlength="3" /></div>
+          </div>
+        </div>
+      }
+
+      <div class="d-flex justify-content-end gap-2">
+        <button type="button" class="btn btn-outline-secondary btn-sm" (click)="closePayModal()">Cancel</button>
+        <button type="button" class="btn btn-brand btn-sm" [disabled]="saving()" (click)="confirmPayInvoice()">
+          @if (invoiceFinalDue() > 0) {
+            Confirm &amp; Pay {{ invoiceFinalDue() | number: '1.2-2' }} TND
+          } @else {
+            Confirm &amp; Pay with Points
+          }
+        </button>
+      </div>
+    </div>
+  </div>
+}
+
+<!-- SELF-SERVICE UPGRADE MODAL -->
+@if (upgradeTarget(); as targetPlan) {
+  <div class="billing-modal-backdrop" (click)="closeUpgradeModal()">
+    <div class="billing-modal-card surface p-4" (click)="$event.stopPropagation()">
+      <div class="d-flex justify-content-between align-items-start mb-2">
+        <div>
+          <h5 class="fw-bold mb-0">Upgrade to Pass {{ targetPlan }}</h5>
+          <div class="small text-muted">Fresh 1-month cycle: today → <strong>{{ newCycleEndDate() }}</strong></div>
+        </div>
+        <button type="button" class="btn-close" aria-label="Close" (click)="closeUpgradeModal()"></button>
+      </div>
+
+      <div class="border rounded p-2 px-3 mb-3 bg-light">
+        <div class="form-check form-switch d-flex justify-content-between align-items-center ps-0 mb-1">
+          <label class="form-check-label small fw-semibold" for="useSubPts">Use Loyalty Points (Remise)</label>
+          <input class="form-check-input ms-0" type="checkbox" id="useSubPts" [(ngModel)]="useSubPoints" [disabled]="availablePoints() <= 0" />
+        </div>
+        @if (useSubPoints) {
+          <div class="d-flex align-items-center gap-2 mt-2">
+            <input type="number" class="form-control form-control-sm" min="0" [max]="availablePoints()" step="10" [(ngModel)]="subRedeemPoints" />
+            <span class="small text-muted text-nowrap">/ {{ availablePoints() }} available</span>
+          </div>
+        }
+      </div>
+
+      <div class="sim-summary mb-3">
+        <div class="sim-row"><span>Monthly Fee (Pass {{ targetPlan }})</span><span>{{ planMonthlyFee(targetPlan) | number: '1.2-2' }} TND</span></div>
+        @if (silverUpgradeDiscount(targetPlan) > 0) {
+          <div class="sim-row text-success">
+            <span>SILVER Upgrade Remise (50% of 29 TND)</span>
+            <span>-{{ silverUpgradeDiscount(targetPlan) | number: '1.2-2' }} TND</span>
+          </div>
+        }
+        @if (subPointsDiscount(targetPlan) > 0) {
+          <div class="sim-row text-success"><span>Points Discount ({{ effectiveSubPoints(targetPlan) }} pts)</span><span>-{{ subPointsDiscount(targetPlan) | number: '1.2-2' }} TND</span></div>
+        }
+        <hr class="my-2" />
+        <div class="d-flex justify-content-between align-items-center fw-bold">
+          <span>Final Amount Due</span>
+          <span class="fs-5 text-danger">{{ subFinalDue(targetPlan) | number: '1.2-2' }} TND</span>
+        </div>
+      </div>
+
+      @if (subFinalDue(targetPlan) > 0) {
+        <div class="mb-3">
+          <div class="d-flex justify-content-between align-items-center mb-2">
+            <span class="small fw-semibold text-uppercase text-muted">Tunisian Payment Method</span>
+            <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" (click)="fillTestCard()">Fill Test Card</button>
+          </div>
+          <div class="d-flex flex-wrap gap-1 mb-2">
+            @for (pm of paymentMethods; track pm.id) {
+              <button type="button" class="btn btn-sm" [class.btn-danger]="paymentMethod === pm.id" [class.btn-outline-secondary]="paymentMethod !== pm.id" (click)="paymentMethod = pm.id">
+                {{ pm.label }}
+              </button>
+            }
+          </div>
+          <div class="row g-2">
+            <div class="col-12"><input type="text" class="form-control form-control-sm" name="subCardHolder" autocomplete="off" placeholder="Cardholder Name" [(ngModel)]="cardHolder" /></div>
+            <div class="col-12"><input type="text" class="form-control form-control-sm" name="subCardNumber" autocomplete="off" placeholder="XXXX XXXX XXXX XXXX" [ngModel]="cardNumber" (ngModelChange)="formatCardNumberInput($event)" maxlength="19" /></div>
+            <div class="col-6"><input type="text" class="form-control form-control-sm" name="subCardExpiry" autocomplete="off" placeholder="MM/YY" [ngModel]="cardExpiry" (ngModelChange)="formatExpiryInput($event)" maxlength="5" /></div>
+            <div class="col-6"><input type="password" class="form-control form-control-sm" name="subCardCvv" autocomplete="new-password" placeholder="CVV (3 digits)" [(ngModel)]="cardCvv" maxlength="3" /></div>
+          </div>
+        </div>
+      }
+
+      <div class="d-flex justify-content-end gap-2">
+        <button type="button" class="btn btn-outline-secondary btn-sm" (click)="closeUpgradeModal()">Cancel</button>
+        <button type="button" class="btn btn-brand btn-sm" [disabled]="saving()" (click)="confirmUpgrade()">
+          @if (subFinalDue(targetPlan) > 0) {
+            Confirm &amp; Pay {{ subFinalDue(targetPlan) | number: '1.2-2' }} TND
+          } @else {
+            Confirm &amp; Activate
+          }
+        </button>
+      </div>
+    </div>
+  </div>
+}

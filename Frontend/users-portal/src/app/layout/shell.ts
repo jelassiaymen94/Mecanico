@@ -33,6 +33,7 @@ export class ShellComponent {
   });
 
   readonly navItems: NavItem[] = [
+    { label: 'My Billing', icon: 'bi-credit-card-2-front', path: '/my-billing' },
     { label: 'Admin Dashboard', icon: 'bi-grid-1x2-fill', path: '/dashboard', adminOnly: true },
     { label: 'User management', icon: 'bi-people', path: '/admin/users', adminOnly: true },
     { label: 'Provider management', icon: 'bi-wrench-adjustable', path: '/admin/providers', adminOnly: true },
@@ -119,6 +120,9 @@ export class ShellComponent {
     }
     if (url.startsWith('/addresses')) {
       return 'My addresses';
+    }
+    if (url.startsWith('/my-billing')) {
+      return 'My Billing & Subscription';
     }
     if (url.startsWith('/admin/users')) {
       return 'User management';

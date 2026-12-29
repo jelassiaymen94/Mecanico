@@ -34,6 +34,9 @@ public class Subscription {
     @Column(precision = 10, scale = 2)
     private BigDecimal originalFee;
 
+    @Column(precision = 10, scale = 2)
+    private BigDecimal silverUpgradeDiscount;
+
     private Integer pointsRedeemed = 0;
 
     @Column(precision = 10, scale = 2)
@@ -122,6 +125,9 @@ public class Subscription {
     public BigDecimal getOriginalFee() { return originalFee; }
     public void setOriginalFee(BigDecimal originalFee) { this.originalFee = originalFee; }
 
+    public BigDecimal getSilverUpgradeDiscount() { return silverUpgradeDiscount; }
+    public void setSilverUpgradeDiscount(BigDecimal silverUpgradeDiscount) { this.silverUpgradeDiscount = silverUpgradeDiscount; }
+
     public Integer getPointsRedeemed() { return pointsRedeemed; }
     public void setPointsRedeemed(Integer pointsRedeemed) { this.pointsRedeemed = pointsRedeemed; }
 
@@ -163,6 +169,7 @@ public class Subscription {
         private PlanType plan;
         private BigDecimal monthlyFee;
         private BigDecimal originalFee;
+        private BigDecimal silverUpgradeDiscount = BigDecimal.ZERO;
         private Integer pointsRedeemed = 0;
         private BigDecimal pointsDiscount = BigDecimal.ZERO;
         private BigDecimal finalAmount;
@@ -180,6 +187,7 @@ public class Subscription {
         public Builder plan(PlanType plan) { this.plan = plan; return this; }
         public Builder monthlyFee(BigDecimal monthlyFee) { this.monthlyFee = monthlyFee; return this; }
         public Builder originalFee(BigDecimal originalFee) { this.originalFee = originalFee; return this; }
+        public Builder silverUpgradeDiscount(BigDecimal silverUpgradeDiscount) { this.silverUpgradeDiscount = silverUpgradeDiscount; return this; }
         public Builder pointsRedeemed(Integer pointsRedeemed) { this.pointsRedeemed = pointsRedeemed; return this; }
         public Builder pointsDiscount(BigDecimal pointsDiscount) { this.pointsDiscount = pointsDiscount; return this; }
         public Builder finalAmount(BigDecimal finalAmount) { this.finalAmount = finalAmount; return this; }
@@ -194,6 +202,7 @@ public class Subscription {
         public Subscription build() {
             Subscription s = new Subscription(id, userId, userType, plan, monthlyFee, startDate, endDate, status, autoRenew, loyaltyPoints);
             s.setOriginalFee(originalFee != null ? originalFee : monthlyFee);
+            s.setSilverUpgradeDiscount(silverUpgradeDiscount != null ? silverUpgradeDiscount : BigDecimal.ZERO);
             s.setPointsRedeemed(pointsRedeemed != null ? pointsRedeemed : 0);
             s.setPointsDiscount(pointsDiscount != null ? pointsDiscount : BigDecimal.ZERO);
             s.setFinalAmount(finalAmount != null ? finalAmount : monthlyFee);

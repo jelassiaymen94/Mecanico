@@ -223,7 +223,7 @@ export class AdminBillingComponent implements OnInit {
       next: (sub) => {
         const total = sub.loyaltyPoints ?? 0;
         const cost = sub.plan === 'GOLD' ? 1180 : sub.plan === 'SILVER' ? 580 : 0;
-        const reserved = sub.reservedPoints ?? Math.min(total, cost);
+        const reserved = sub.reservedPoints ?? (cost > 0 && total >= cost ? cost : 0);
         const available = sub.availablePoints ?? Math.max(0, total - reserved);
         this.activePlan.set(sub.plan);
         this.activeDiscount.set(sub.discountPercent ?? 0);
@@ -373,8 +373,11 @@ export class AdminBillingComponent implements OnInit {
       });
   }
 
+  renewalCostForPlan(plan: 'FREE' | 'SILVER' | 'GOLD'): number {
+    return plan === 'GOLD' ? 1180 : plan === 'SILVER' ? 580 : 0;
+  }
+
   private submitInvoice(reqId: number, quoteId: number | undefined, subtotal: number): void {
-    const redeemable = Math.min(Math.max(0, Math.floor(Number(this.redeemPoints || 0))), this.activeAvailablePoints());
     this.api
       .createInvoice({
         requestId: reqId,
@@ -383,7 +386,6 @@ export class AdminBillingComponent implements OnInit {
         quoteId,
         subtotal: Number(subtotal || this.estimatedTotal()),
         commissionRate: Number(this.commissionRate || 10) / 100,
-        redeemPoints: redeemable > 0 ? redeemable : undefined,
       })
       .subscribe({
         next: (created) => {
@@ -518,15 +520,10 @@ export class AdminBillingComponent implements OnInit {
       this.activatePlan('FREE');
       return;
     }
-    // Reset checkout form cleanly for every paid plan upgrade
+    // Admin Console always grants/activates via ADMIN_OVERRIDE (no card inputs needed)
     this.useSubPoints = false;
     this.subRedeemPoints = 0;
-    this.adminOverride = false;
-    this.paymentMethod = 'EDINAR';
-    this.cardHolder = '';
-    this.cardNumber = '';
-    this.cardExpiry = '';
-    this.cardCvv = '';
+    this.adminOverride = true;
     this.pendingPlan.set(plan);
   }
 
@@ -537,27 +534,8 @@ export class AdminBillingComponent implements OnInit {
   confirmPlanChange(): void {
     const plan = this.pendingPlan();
     if (!plan) return;
-    const finalAmt = this.subFinalAmount(plan);
-    const digits = this.cardNumber.replace(/\D/g, '');
-    if (finalAmt > 0 && !this.adminOverride) {
-      if (digits.length < 4) {
-        this.toast.error('Please enter card details (or click Fill Test Card).');
-        return;
-      }
-      if (!/^\d{2}\/\d{2}$/.test(this.cardExpiry.trim())) {
-        this.toast.error('Please enter a valid expiry date (MM/YY).');
-        return;
-      }
-      if (!/^\d{3}$/.test(this.cardCvv.trim())) {
-        this.toast.error('Please enter a valid 3-digit CVV.');
-        return;
-      }
-    }
-    const cardLast4 = !this.adminOverride && finalAmt > 0 && digits.length >= 4 ? digits.slice(-4) : undefined;
-    const method = this.adminOverride ? 'ADMIN_OVERRIDE' : finalAmt === 0 ? 'POINTS' : this.paymentMethod;
-    const redeemPts = this.effectiveSubRedeemPoints(plan);
     this.pendingPlan.set(null);
-    this.activatePlan(plan, redeemPts, method, cardLast4);
+    this.activatePlan(plan, 0, 'ADMIN_OVERRIDE', undefined);
   }
 
   activatePlan(
@@ -591,7 +569,7 @@ export class AdminBillingComponent implements OnInit {
           const redeemed = sub.pointsRedeemed ?? redeemPoints;
           const remaining = sub.remainingPoints ?? sub.loyaltyPoints ?? this.activeLoyaltyPoints();
           const cost = sub.plan === 'GOLD' ? 1180 : sub.plan === 'SILVER' ? 580 : 0;
-          const reserved = sub.reservedPoints ?? Math.min(remaining, cost);
+          const reserved = sub.reservedPoints ?? (cost > 0 && remaining >= cost ? cost : 0);
           const available = sub.availablePoints ?? Math.max(0, remaining - reserved);
           this.activePlan.set(sub.plan);
           this.activeDiscount.set(sub.discountPercent ?? 0);

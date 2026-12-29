@@ -25,6 +25,7 @@ public interface BillingService {
 
     // State Machine Transitions
     InvoiceResponse markAsPaid(Long id);
+    InvoiceResponse markAsPaid(Long id, Integer redeemPoints);
     InvoiceResponse refundInvoice(Long id);
     InvoiceResponse cancelInvoice(Long id);
 

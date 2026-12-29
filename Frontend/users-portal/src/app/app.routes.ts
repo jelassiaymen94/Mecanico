@@ -34,6 +34,10 @@ export const routes: Routes = [
         loadComponent: () => import('./pages/addresses/addresses').then((m) => m.AddressesComponent),
       },
       {
+        path: 'my-billing',
+        loadComponent: () => import('./pages/my-billing/my-billing').then((m) => m.MyBillingComponent),
+      },
+      {
         path: 'admin/users',
         canActivate: [adminGuard],
         loadComponent: () => import('./pages/admin-users/admin-users').then((m) => m.AdminUsersComponent),

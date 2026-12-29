@@ -231,8 +231,16 @@ export class AdminPlatformApi {
     );
   }
 
-  payInvoice(id: number): Observable<AdminInvoice> {
-    return this.http.put<AdminInvoice>(`${this.gateway}/billing/invoices/${id}/pay`, {});
+  payInvoice(id: number, redeemPoints?: number): Observable<AdminInvoice> {
+    let params = new HttpParams();
+    if (redeemPoints && redeemPoints > 0) {
+      params = params.set('redeemPoints', String(Math.floor(redeemPoints)));
+    }
+    return this.http.put<AdminInvoice>(`${this.gateway}/billing/invoices/${id}/pay`, {}, { params });
+  }
+
+  getClientInvoices(clientId: number): Observable<AdminInvoice[]> {
+    return this.http.get<AdminInvoice[]>(`${this.gateway}/billing/invoices/client/${clientId}`);
   }
 
   refundInvoice(id: number): Observable<AdminInvoice> {
