@@ -1,0 +1,550 @@
+<section class="garage-page">
+  <div class="container">
+    @if (!auth.user()) {
+      <div class="garage-auth-gate card">
+        <div class="gate-visual">
+          <img src="/dashboard-cockpit.jpg" alt="Cockpit automobile Mecanico" />
+          <div class="gate-scrim"></div>
+          <div class="gate-visual-copy">
+            <h1>Mon Garage &amp; Passeport Santé</h1>
+            <p>Suivez l'état mécanique, les entretiens et les échéances de chacun de vos véhicules.</p>
+          </div>
+        </div>
+
+        <div class="gate-body">
+          @if (errorMessage()) {
+            <div class="alert-err">{{ errorMessage() }}</div>
+          }
+          <form class="gate-form" (ngSubmit)="submitLogin()">
+            <div class="field">
+              <label for="gEmail">Email</label>
+              <input id="gEmail" type="email" [(ngModel)]="loginEmail" name="loginEmail" placeholder="vous@mecanico.tn" />
+            </div>
+            <div class="field">
+              <label for="gPass">Mot de passe</label>
+              <input id="gPass" type="password" [(ngModel)]="loginPassword" name="loginPassword" placeholder="••••••••" />
+            </div>
+            <button type="submit" class="btn btn-primary" [disabled]="loading()">Accéder à mon garage</button>
+          </form>
+
+          <div class="quick-demo">
+            <span class="quick-title">Connexion rapide</span>
+            <div class="quick-grid">
+              @for (acc of auth.dbDemoProfiles; track acc.email) {
+                <button type="button" class="quick-btn" (click)="quickSignIn(acc.email)">
+                  <span class="q-avatar">{{ acc.initials }}</span>
+                  <span>
+                    <strong>{{ acc.name }}</strong>
+                    <small>{{ acc.role }}</small>
+                  </span>
+                </button>
+              }
+            </div>
+          </div>
+        </div>
+      </div>
+    } @else {
+      <header class="garage-hero">
+        <img class="hero-bg" src="/dashboard-cockpit.jpg" alt="" aria-hidden="true" />
+        <div class="hero-scrim" aria-hidden="true"></div>
+
+        <div class="hero-content">
+          <div class="hero-copy">
+            <h1>Mon Garage &amp; Passeport Santé</h1>
+            <p>
+              Pilotez l'état de vos véhicules, anticipez les vidanges et accédez aux pièces
+              compatibles en un clic.
+            </p>
+            <svg class="mc-car-svg" style="margin-top: 0.75rem; width: 210px; height: 52px" viewBox="0 0 260 72" fill="none" aria-hidden="true">
+              <line class="mc-road-line" x1="10" y1="62" x2="250" y2="62" stroke="rgba(255,255,255,0.28)" stroke-width="2" stroke-dasharray="14 10" />
+              <g class="mc-car-body">
+                <path d="M56 46 L68 29 Q78 20 108 19 L154 19 Q175 20 192 31 L224 35 Q232 37 232 45 L232 49 L52 49 Z" fill="#18181b" stroke="#E03E36" stroke-width="2" />
+                <path d="M90 31 L106 23 L148 23 L166 31 Z" fill="rgba(255,255,255,0.16)" />
+                <rect x="220" y="38" width="10" height="4" rx="2" fill="#fde047" />
+                <rect x="54" y="38" width="8" height="4" rx="2" fill="#E03E36" />
+              </g>
+              <g class="mc-wheel">
+                <circle cx="92" cy="50" r="10" fill="#141414" stroke="#ffffff" stroke-width="2.2" />
+                <line x1="92" y1="42" x2="92" y2="58" stroke="#E03E36" stroke-width="1.6" />
+              </g>
+              <g class="mc-wheel">
+                <circle cx="192" cy="50" r="10" fill="#141414" stroke="#ffffff" stroke-width="2.2" />
+                <line x1="192" y1="42" x2="192" y2="58" stroke="#E03E36" stroke-width="1.6" />
+              </g>
+            </svg>
+          </div>
+
+          <div class="hero-telemetry">
+            <div class="telemetry-stat">
+              <strong>{{ vehicles().length }}</strong>
+              <span>Véhicule(s)</span>
+            </div>
+            <div class="telemetry-stat">
+              <strong>{{ avgHealth() }}<small>/100</small></strong>
+              <span>Santé moyenne</span>
+            </div>
+            <div class="telemetry-stat" [class.is-alert]="overdueCount() > 0">
+              <strong>{{ overdueCount() }}</strong>
+              <span>Échéance(s)</span>
+            </div>
+            <button type="button" class="btn btn-primary" (click)="openAddVehicleModal()">
+              + Ajouter un véhicule
+            </button>
+          </div>
+        </div>
+      </header>
+
+      @if (statusMessage()) {
+        <div class="alert-ok">{{ statusMessage() }}</div>
+      }
+      @if (errorMessage()) {
+        <div class="alert-err">{{ errorMessage() }}</div>
+      }
+
+      @if (loading()) {
+        <div class="vehicle-strip">
+          @for (s of [1, 2, 3]; track s) {
+            <div class="skeleton-vehicle"></div>
+          }
+        </div>
+      } @else if (vehicles().length === 0) {
+        <div class="empty-garage card">
+          <h2>Votre garage est vide</h2>
+          <p>Ajoutez votre premier véhicule pour activer son Passeport Santé et ses rappels automatiques.</p>
+          <button type="button" class="btn btn-primary" (click)="openAddVehicleModal()">
+            + Ajouter mon premier véhicule
+          </button>
+        </div>
+      } @else {
+        <div class="vehicle-strip" role="list" aria-label="Mes véhicules">
+          @for (v of vehicles(); track v.id) {
+            <button
+              type="button"
+              role="listitem"
+              class="vehicle-card"
+              [class.active]="selectedVehicle()?.id === v.id"
+              (click)="selectVehicle(v)"
+            >
+              <div class="vc-top">
+                <span class="plate-badge">{{ v.plate }}</span>
+                <span class="score-chip" [attr.data-grade]="v.healthGrade">
+                  {{ v.healthScore }}/100
+                </span>
+              </div>
+              <div class="vc-title">
+                <strong>{{ v.brandName }} {{ v.modelName }}</strong>
+                <small>{{ v.year }} · {{ fuelLabel(v.fuelType) }}</small>
+              </div>
+              <div class="vc-foot">
+                <span class="km-pill">{{ v.mileage | number: '1.0-0' }} km</span>
+                <span class="vc-grade">{{ gradeLabel(v.healthGrade) }}</span>
+              </div>
+            </button>
+          }
+        </div>
+
+        @if (selectedVehicle(); as v) {
+          <div class="cockpit-grid">
+            <aside class="cockpit-gauge card">
+              <div class="gauge-header">
+                <div>
+                  <span class="plate-badge">{{ v.plate }}</span>
+                  <h2>{{ v.brandName }} {{ v.modelName }}</h2>
+                  <p class="vin-text">VIN · {{ v.vin }}</p>
+                </div>
+              </div>
+
+              <div class="tachometer-wrap">
+                <svg class="tachometer-svg" viewBox="0 0 220 140" aria-label="Score de santé véhicule">
+                  <path
+                    class="gauge-track"
+                    d="M 30 120 A 80 80 0 1 1 190 120"
+                    fill="none"
+                    stroke-width="12"
+                    stroke-linecap="round"
+                  />
+                  <path
+                    class="gauge-fill"
+                    d="M 30 120 A 80 80 0 1 1 190 120"
+                    fill="none"
+                    stroke-width="12"
+                    stroke-linecap="round"
+                    [style.stroke-dasharray]="220"
+                    [style.stroke-dashoffset]="gaugeDashOffset()"
+                  />
+                  <g class="needle-group" [style.transform]="'rotate(' + needleRotation() + 'deg)'">
+                    <line x1="110" y1="115" x2="110" y2="44" stroke="#E03E36" stroke-width="3.5" stroke-linecap="round" />
+                    <circle cx="110" cy="115" r="7" fill="#141414" stroke="#E03E36" stroke-width="2.5" />
+                  </g>
+                </svg>
+                <div class="gauge-readout">
+                  <strong>{{ v.healthScore }}</strong>
+                  <span>{{ gradeLabel(v.healthGrade) }}</span>
+                </div>
+              </div>
+
+              <div class="mileage-updater">
+                <label for="kmInput">Kilométrage actuel (km)</label>
+                <div class="km-row">
+                  <input id="kmInput" type="number" [(ngModel)]="mileageInput" [min]="v.mileage" />
+                  <button type="button" class="btn btn-primary" (click)="updateMileage()" [disabled]="saving()">
+                    Mettre à jour
+                  </button>
+                </div>
+              </div>
+
+              <div class="cockpit-actions">
+                <a
+                  class="btn btn-secondary"
+                  routerLink="/marketplace"
+                  [queryParams]="{ q: v.brandName + ' ' + v.modelName }"
+                >
+                  Pièces compatibles
+                </a>
+                <a class="btn btn-ghost" routerLink="/dispatch">Dépannage GPS</a>
+              </div>
+            </aside>
+
+            <div class="cockpit-main card">
+              <div class="cockpit-tabs" role="tablist">
+                <button
+                  type="button"
+                  role="tab"
+                  [class.active]="activeTab() === 'health'"
+                  (click)="activeTab.set('health')"
+                >
+                  Passeport Santé
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  [class.active]="activeTab() === 'records'"
+                  (click)="activeTab.set('records')"
+                >
+                  Carnet d'entretien ({{ records().length }})
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  [class.active]="activeTab() === 'reminders'"
+                  (click)="activeTab.set('reminders')"
+                >
+                  Rappels ({{ reminders().length }})
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  [class.active]="activeTab() === 'documents'"
+                  (click)="activeTab.set('documents')"
+                >
+                  Documents ({{ documents().length }})
+                </button>
+              </div>
+
+              @if (detailLoading()) {
+                <div class="detail-loading">Chargement du passeport...</div>
+              } @else {
+                @if (activeTab() === 'health') {
+                  <div class="tab-panel">
+                    <div class="specs-strip">
+                      <div><span>Année</span><strong>{{ v.year }}</strong></div>
+                      <div><span>Énergie</span><strong>{{ fuelLabel(v.fuelType) }}</strong></div>
+                      <div><span>Boîte</span><strong>{{ v.transmission || 'Manuelle' }}</strong></div>
+                      <div><span>Couleur</span><strong>{{ v.color || 'Standard' }}</strong></div>
+                    </div>
+
+                    <h3>Indicateurs du Passeport</h3>
+                    @if (healthFactors().length > 0) {
+                      <div class="factors-list">
+                        @for (f of healthFactors(); track f.code) {
+                          <div class="factor-row" [class.warn]="f.penalty > 0">
+                            <div>
+                              <strong>{{ f.label }}</strong>
+                              <small>{{ f.detail }}</small>
+                            </div>
+                            <span class="factor-badge">
+                              {{ f.penalty > 0 ? '-' + f.penalty + ' pts' : 'OK' }}
+                            </span>
+                          </div>
+                        }
+                      </div>
+                    } @else {
+                      <p class="muted-note">Tous les indicateurs principaux sont opérationnels.</p>
+                    }
+
+                    @if (notifications().length > 0) {
+                      <h3 class="mt-block">Alertes récentes</h3>
+                      <div class="notif-list">
+                        @for (n of notifications().slice(0, 4); track n.id) {
+                          <div class="notif-item">
+                            <strong>{{ n.title || 'Alerte entretien' }}</strong>
+                            <span>{{ n.message }}</span>
+                          </div>
+                        }
+                      </div>
+                    }
+                  </div>
+                }
+
+                @if (activeTab() === 'records') {
+                  <div class="tab-panel">
+                    <div class="panel-head">
+                      <h3>Historique des interventions</h3>
+                      <button type="button" class="btn btn-primary" (click)="showRecordForm.set(!showRecordForm())">
+                        {{ showRecordForm() ? 'Fermer' : '+ Ajouter un entretien' }}
+                      </button>
+                    </div>
+
+                    @if (showRecordForm()) {
+                      <form class="inline-form" (ngSubmit)="addRecord()">
+                        <div class="form-row">
+                          <div class="field">
+                            <label>Type</label>
+                            <select [(ngModel)]="recType" name="recType">
+                              <option value="SERVICE">Révision / Vidange</option>
+                              <option value="REPAIR">Réparation</option>
+                              <option value="INSPECTION">Contrôle technique</option>
+                              <option value="PART_REPLACED">Pièce remplacée</option>
+                            </select>
+                          </div>
+                          <div class="field">
+                            <label>Date</label>
+                            <input type="date" [(ngModel)]="recDate" name="recDate" required />
+                          </div>
+                          <div class="field">
+                            <label>Kilométrage</label>
+                            <input type="number" [(ngModel)]="recMileage" name="recMileage" required />
+                          </div>
+                        </div>
+                        <div class="form-row">
+                          <div class="field">
+                            <label>Garage / Prestataire</label>
+                            <input [(ngModel)]="recProvider" name="recProvider" placeholder="Atelier Mecanico Lac" />
+                          </div>
+                          <div class="field">
+                            <label>Coût (TND)</label>
+                            <input type="number" [(ngModel)]="recCost" name="recCost" placeholder="180" />
+                          </div>
+                          <div class="field">
+                            <label>Pièce</label>
+                            <input [(ngModel)]="recPartName" name="recPartName" placeholder="Filtre à huile + 5W30" />
+                          </div>
+                        </div>
+                        <div class="field">
+                          <label>Notes</label>
+                          <input [(ngModel)]="recDescription" name="recDescription" placeholder="Détails de l'intervention..." />
+                        </div>
+                        <button type="submit" class="btn btn-primary" [disabled]="saving()">Enregistrer</button>
+                      </form>
+                    }
+
+                    @if (records().length === 0) {
+                      <p class="muted-note">Aucun entretien enregistré pour ce véhicule.</p>
+                    } @else {
+                      <div class="timeline">
+                        @for (r of records(); track r.id) {
+                          <div class="timeline-item">
+                            <div class="tl-dot"></div>
+                            <div class="tl-body">
+                              <div class="tl-top">
+                                <strong>{{ recordTypeLabel(r.type) }}</strong>
+                                <span>{{ r.serviceDate | date: 'dd MMM yyyy' }} · {{ r.mileage | number: '1.0-0' }} km</span>
+                              </div>
+                              @if (r.description || r.partName) {
+                                <p>{{ r.partName ? r.partName + ' — ' : '' }}{{ r.description }}</p>
+                              }
+                              <div class="tl-meta">
+                                @if (r.providerName) { <span>{{ r.providerName }}</span> }
+                                @if (r.cost) { <strong>{{ r.cost | number: '1.0-0' }} {{ r.currency || 'TND' }}</strong> }
+                              </div>
+                            </div>
+                          </div>
+                        }
+                      </div>
+                    }
+                  </div>
+                }
+
+                @if (activeTab() === 'reminders') {
+                  <div class="tab-panel">
+                    <div class="panel-head">
+                      <h3>Rappels &amp; échéances</h3>
+                      <button type="button" class="btn btn-primary" (click)="showReminderForm.set(!showReminderForm())">
+                        {{ showReminderForm() ? 'Fermer' : '+ Nouveau rappel' }}
+                      </button>
+                    </div>
+
+                    @if (showReminderForm()) {
+                      <form class="inline-form" (ngSubmit)="addReminder()">
+                        <div class="form-row">
+                          <div class="field">
+                            <label>Catégorie</label>
+                            <select [(ngModel)]="remType" name="remType">
+                              <option value="OIL_CHANGE">Vidange moteur</option>
+                              <option value="BRAKE_CHECK">Contrôle freinage</option>
+                              <option value="TIRE_ROTATION">Permutation pneus</option>
+                              <option value="TECHNICAL_INSPECTION">Visite technique</option>
+                              <option value="INSURANCE_RENEWAL">Assurance</option>
+                            </select>
+                          </div>
+                          <div class="field">
+                            <label>Titre</label>
+                            <input [(ngModel)]="remTitle" name="remTitle" placeholder="Vidange 10 000 km" required />
+                          </div>
+                        </div>
+                        <div class="form-row">
+                          <div class="field">
+                            <label>Échéance kilométrique</label>
+                            <input type="number" [(ngModel)]="remDueMileage" name="remDueMileage" placeholder="125000" />
+                          </div>
+                          <div class="field">
+                            <label>Date limite</label>
+                            <input type="date" [(ngModel)]="remExpiryDate" name="remExpiryDate" />
+                          </div>
+                        </div>
+                        <button type="submit" class="btn btn-primary" [disabled]="saving()">Créer le rappel</button>
+                      </form>
+                    }
+
+                    @if (reminders().length === 0) {
+                      <p class="muted-note">Aucun rappel actif pour le moment.</p>
+                    } @else {
+                      <div class="reminders-list">
+                        @for (rem of reminders(); track rem.id) {
+                          <div class="reminder-row" [class.overdue]="rem.overdue">
+                            <div>
+                              <strong>{{ rem.title }}</strong>
+                              <small>
+                                @if (rem.nextDueMileage) { {{ rem.nextDueMileage | number: '1.0-0' }} km }
+                                @if (rem.expiryDate) { · {{ rem.expiryDate | date: 'dd MMM yyyy' }} }
+                              </small>
+                            </div>
+                            <div class="rem-actions">
+                              <span class="rem-status">{{ rem.status }}</span>
+                              @if (rem.status !== 'COMPLETED') {
+                                <button type="button" class="btn btn-secondary btn-sm" (click)="completeReminder(rem.id)">
+                                  Fait
+                                </button>
+                              }
+                            </div>
+                          </div>
+                        }
+                      </div>
+                    }
+                  </div>
+                }
+
+                @if (activeTab() === 'documents') {
+                  <div class="tab-panel">
+                    <h3>Documents officiels du véhicule</h3>
+                    @if (documents().length === 0) {
+                      <p class="muted-note">Aucun document enregistré (assurance, visite technique, vignette).</p>
+                    } @else {
+                      <div class="docs-grid">
+                        @for (doc of documents(); track doc.id) {
+                          <div class="doc-card" [class.expired]="doc.expired" [class.soon]="doc.expiringSoon">
+                            <div class="doc-top">
+                              <strong>{{ doc.type }}</strong>
+                              <span>{{ doc.expired ? 'Expiré' : doc.daysUntilExpiry + ' j restants' }}</span>
+                            </div>
+                            @if (doc.number) { <small>N° {{ doc.number }}</small> }
+                            <small>Expire le {{ doc.expiryDate | date: 'dd MMM yyyy' }}</small>
+                          </div>
+                        }
+                      </div>
+                    }
+                  </div>
+                }
+              }
+            </div>
+          </div>
+        }
+      }
+    }
+  </div>
+</section>
+
+@if (showAddVehicleModal()) {
+  <div class="mc-modal-backdrop" (click)="showAddVehicleModal.set(false)">
+    <div class="mc-modal garage-modal" (click)="$event.stopPropagation()">
+      <div class="mc-modal-head">
+        <div>
+          <strong>Ajouter un véhicule au Garage</strong>
+          <small>Créez son Passeport Santé numérique.</small>
+        </div>
+        <button type="button" class="mc-modal-close" (click)="showAddVehicleModal.set(false)">×</button>
+      </div>
+      <form class="mc-modal-body modal-form" (ngSubmit)="createVehicle()">
+        <div class="form-row">
+          <div class="field">
+            <label>Marque</label>
+            <select [ngModel]="newBrandId" (ngModelChange)="onBrandChange($event)" name="newBrandId" required>
+              @for (b of brands(); track b.id) {
+                <option [value]="b.id">{{ b.name }}</option>
+              }
+            </select>
+          </div>
+          <div class="field">
+            <label>Modèle</label>
+            <select [(ngModel)]="newModelId" name="newModelId" required>
+              @for (m of models(); track m.id) {
+                <option [value]="m.id">{{ m.name }}</option>
+              }
+            </select>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="field">
+            <label>Immatriculation</label>
+            <input [(ngModel)]="newPlate" name="newPlate" placeholder="215 TUN 4820" required />
+          </div>
+          <div class="field">
+            <label>Numéro VIN</label>
+            <input [(ngModel)]="newVin" name="newVin" placeholder="VF1RFB00123456789" required />
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="field">
+            <label>Année</label>
+            <input type="number" [(ngModel)]="newYear" name="newYear" required />
+          </div>
+          <div class="field">
+            <label>Kilométrage</label>
+            <input type="number" [(ngModel)]="newMileage" name="newMileage" required />
+          </div>
+          <div class="field">
+            <label>Énergie</label>
+            <select [(ngModel)]="newFuelType" name="newFuelType">
+              <option value="PETROL">Essence</option>
+              <option value="DIESEL">Diesel</option>
+              <option value="HYBRID">Hybride</option>
+              <option value="ELECTRIC">Électrique</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="field">
+            <label>Boîte de vitesses</label>
+            <select [(ngModel)]="newTransmission" name="newTransmission">
+              <option value="MANUAL">Manuelle</option>
+              <option value="AUTOMATIC">Automatique</option>
+              <option value="SEMI_AUTOMATIC">Semi-automatique</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Couleur</label>
+            <input [(ngModel)]="newColor" name="newColor" placeholder="Noir Carbone" />
+          </div>
+          <div class="field">
+            <label>Surnom (optionnel)</label>
+            <input [(ngModel)]="newNickname" name="newNickname" placeholder="Daily, Route..." />
+          </div>
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-ghost" (click)="showAddVehicleModal.set(false)">Annuler</button>
+          <button type="submit" class="btn btn-primary" [disabled]="saving()">Ajouter au garage</button>
+        </div>
+      </form>
+    </div>
+  </div>
+}

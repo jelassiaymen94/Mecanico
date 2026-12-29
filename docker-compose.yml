@@ -1,0 +1,268 @@
+services:
+  # ==========================================================
+  # DATABASES (Separate host ports so local WampServer :3306 is untouched)
+  # ==========================================================
+  mysql-billing:
+    image: mysql:8.4
+    container_name: mecanico-mysql-billing
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_BILLING_ROOT_PASSWORD:-root}
+      MYSQL_DATABASE: mecanico_billing_db
+      MYSQL_USER: ${MYSQL_BILLING_USER:-mecanico}
+      MYSQL_PASSWORD: ${MYSQL_BILLING_PASSWORD:-mecanico}
+    ports:
+      - "3317:3306"
+    volumes:
+      - mysql-billing-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost -u root -p$${MYSQL_ROOT_PASSWORD} --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+    networks:
+      - mecanico-net
+
+  mysql-core:
+    image: mysql:8.4
+    container_name: mecanico-mysql-core
+    restart: unless-stopped
+    environment:
+      MYSQL_ALLOW_EMPTY_PASSWORD: "yes"
+    ports:
+      - "3316:3306"
+    volumes:
+      - mysql-core-data:/var/lib/mysql
+      - ./Database/docker-init/00_create_mecanico_user.sql:/docker-entrypoint-initdb.d/00_create_mecanico_user.sql:ro
+      - ./Database/01_mecanico_users_db.sql:/docker-entrypoint-initdb.d/01_mecanico_users_db.sql:ro
+      - ./Database/02_mecanico_vehicle_passport_db.sql:/docker-entrypoint-initdb.d/02_mecanico_vehicle_passport_db.sql:ro
+      - ./Database/03_mecanico_marketplace_db.sql:/docker-entrypoint-initdb.d/03_mecanico_marketplace_db.sql:ro
+      - ./Database/04_mecanico_dispatch_db.sql:/docker-entrypoint-initdb.d/04_mecanico_dispatch_db.sql:ro
+      - ./Database/05_mecanico_provider_db.sql:/docker-entrypoint-initdb.d/05_mecanico_provider_db.sql:ro
+      - ./Database/06_mecanico_review_db.sql:/docker-entrypoint-initdb.d/06_mecanico_review_db.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost -u root --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 25s
+    networks:
+      - mecanico-net
+
+  # ==========================================================
+  # INFRASTRUCTURE: EUREKA DISCOVERY & API GATEWAY
+  # ==========================================================
+  eureka-server:
+    build:
+      context: ./Backend/eureka-server
+    container_name: mecanico-eureka-server
+    restart: unless-stopped
+    ports:
+      - "8761:8761"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8761/actuator/health | grep -q UP || curl -sf http://localhost:8761/actuator/health | grep -q UP || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 25s
+    networks:
+      - mecanico-net
+
+  api-gateway:
+    build:
+      context: ./Backend/api-gateway
+    container_name: mecanico-api-gateway
+    restart: unless-stopped
+    ports:
+      # 8080 is reserved by Oracle TNSLSNR on this Windows host; map Gateway to 8084
+      - "8084:8084"
+    environment:
+      EUREKA_URL: http://eureka-server:8761/eureka/
+    depends_on:
+      eureka-server:
+        condition: service_healthy
+    networks:
+      - mecanico-net
+
+  # ==========================================================
+  # MS6: BILLING & PAYMENT SERVICE (Dedicated MySQL: mysql-billing)
+  # ==========================================================
+  billing-service:
+    build:
+      context: ./Backend/billing-service
+    container_name: mecanico-billing-service
+    restart: unless-stopped
+    ports:
+      - "8087:8087"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql-billing:3306/mecanico_billing_db?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=Africa/Tunis&characterEncoding=UTF-8
+      SPRING_DATASOURCE_DRIVER_CLASS_NAME: com.mysql.cj.jdbc.Driver
+      SPRING_DATASOURCE_USERNAME: ${MYSQL_BILLING_USER:-mecanico}
+      SPRING_DATASOURCE_PASSWORD: ${MYSQL_BILLING_PASSWORD:-mecanico}
+      SPRING_JPA_DATABASE_PLATFORM: org.hibernate.dialect.MySQLDialect
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka-server:8761/eureka/
+      BILLING_VERIFY_BASE_URL: http://localhost:8084/billing/invoices
+    depends_on:
+      eureka-server:
+        condition: service_healthy
+      mysql-billing:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:8087/actuator/health | grep -q UP || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    networks:
+      - mecanico-net
+
+  # ==========================================================
+  # CORE MICROSERVICES
+  # ==========================================================
+  user-service:
+    build:
+      context: ./Backend/user-service
+    container_name: mecanico-user-service
+    restart: unless-stopped
+    ports:
+      - "8083:8083"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql-core:3306/mecanico_users_db?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=Africa/Tunis&characterEncoding=UTF-8
+      DB_USER: mecanico
+      DB_PASSWORD: mecanico
+      EUREKA_URL: http://eureka-server:8761/eureka/
+    depends_on:
+      eureka-server:
+        condition: service_healthy
+      mysql-core:
+        condition: service_healthy
+    networks:
+      - mecanico-net
+
+  vehicle-passport-service:
+    build:
+      context: ./Backend/vehicle-passport-service
+    container_name: mecanico-vehicle-passport-service
+    restart: unless-stopped
+    ports:
+      - "8082:8082"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql-core:3306/mecanico_vehicle_passport_db?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=Africa/Tunis&characterEncoding=UTF-8
+      DB_USER: mecanico
+      DB_PASSWORD: mecanico
+      EUREKA_URL: http://eureka-server:8761/eureka/
+    depends_on:
+      eureka-server:
+        condition: service_healthy
+      mysql-core:
+        condition: service_healthy
+    networks:
+      - mecanico-net
+
+  provider-service:
+    build:
+      context: ./Backend/provider-service
+    container_name: mecanico-provider-service
+    restart: unless-stopped
+    ports:
+      - "8088:8088"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql-core:3306/mecanico_provider_db?createDatabaseIfNotExist=true&useSSL=false&serverTimezone=UTC&allowPublicKeyRetrieval=true
+      SPRING_DATASOURCE_USERNAME: root
+      SPRING_DATASOURCE_PASSWORD: ""
+      EUREKA_SERVER_URL: http://eureka-server:8761/eureka/
+    depends_on:
+      eureka-server:
+        condition: service_healthy
+      mysql-core:
+        condition: service_healthy
+    networks:
+      - mecanico-net
+
+  marketplace-service:
+    build:
+      context: ./Backend/marketplace-service
+    container_name: mecanico-marketplace-service
+    restart: unless-stopped
+    ports:
+      - "8085:8085"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql-core:3306/mecanico_marketplace_db?createDatabaseIfNotExist=true&useSSL=false&serverTimezone=UTC&allowPublicKeyRetrieval=true
+      SPRING_DATASOURCE_USERNAME: root
+      SPRING_DATASOURCE_PASSWORD: ""
+      EUREKA_SERVER_URL: http://eureka-server:8761/eureka/
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka-server:8761/eureka/
+    depends_on:
+      eureka-server:
+        condition: service_healthy
+      mysql-core:
+        condition: service_healthy
+    networks:
+      - mecanico-net
+
+  dispatch-service:
+    build:
+      context: ./Backend/dispatch-service
+    container_name: mecanico-dispatch-service
+    restart: unless-stopped
+    ports:
+      - "8086:8086"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql-core:3306/mecanico_dispatch_db?createDatabaseIfNotExist=true&useSSL=false&serverTimezone=UTC&allowPublicKeyRetrieval=true
+      SPRING_DATASOURCE_USERNAME: root
+      SPRING_DATASOURCE_PASSWORD: ""
+      EUREKA_SERVER_URL: http://eureka-server:8761/eureka/
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka-server:8761/eureka/
+    depends_on:
+      eureka-server:
+        condition: service_healthy
+      mysql-core:
+        condition: service_healthy
+    networks:
+      - mecanico-net
+
+  request-service:
+    build:
+      context: ./Backend/request-service
+    container_name: mecanico-request-service
+    restart: unless-stopped
+    ports:
+      - "8089:8089"
+    environment:
+      EUREKA_SERVER_URL: http://eureka-server:8761/eureka/
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka-server:8761/eureka/
+    depends_on:
+      eureka-server:
+        condition: service_healthy
+    networks:
+      - mecanico-net
+
+  review-service:
+    build:
+      context: ./Backend/review-service
+    container_name: mecanico-review-service
+    restart: unless-stopped
+    ports:
+      - "8090:8090"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql-core:3306/mecanico_review_db?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=Africa/Tunis&characterEncoding=UTF-8
+      DB_USER: mecanico
+      DB_PASSWORD: mecanico
+      EUREKA_URL: http://eureka-server:8761/eureka/
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka-server:8761/eureka/
+    depends_on:
+      eureka-server:
+        condition: service_healthy
+      mysql-core:
+        condition: service_healthy
+    networks:
+      - mecanico-net
+
+networks:
+  mecanico-net:
+    driver: bridge
+
+volumes:
+  mysql-billing-data:
+  mysql-core-data:

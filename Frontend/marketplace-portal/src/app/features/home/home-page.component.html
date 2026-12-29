@@ -1,0 +1,354 @@
+<section class="hub-hero">
+  <div class="container hero-grid">
+    <div class="hero-copy">
+      <h1 class="hero-title anim-reveal" style="--d: 40ms">
+        BIENVENUE CHEZ <span class="brand-accent">MECANICO</span>
+      </h1>
+
+      <p class="hero-subtitle anim-reveal" style="--d: 100ms">
+        Animés par la passion. Propulsés par l’expertise. Pilotez l’entretien de vos véhicules,
+        trouvez vos pièces et suivez votre assistance routière depuis une plateforme unifiée.
+      </p>
+
+      <div class="hero-actions anim-reveal" style="--d: 160ms">
+        <a class="btn btn-primary" routerLink="/marketplace">Explorer le Marketplace</a>
+        <a class="btn btn-secondary" routerLink="/dispatch">Assistance &amp; Dépannage</a>
+      </div>
+
+      <div class="hero-highlights anim-reveal" style="--d: 220ms">
+        <span class="highlight-item">
+          <span class="highlight-dot"></span>
+          Suivi GPS en direct
+        </span>
+        <span class="highlight-sep" aria-hidden="true">/</span>
+        <span class="highlight-item">Carnet d’entretien certifié</span>
+        <span class="highlight-sep" aria-hidden="true">/</span>
+        <span class="highlight-item">Pièces vérifiées</span>
+      </div>
+    </div>
+
+    <div class="hero-visual anim-reveal" style="--d: 80ms">
+      <div class="visual-frame">
+        <img
+          src="/hero-mecanico.jpg"
+          alt="Véhicule sportif Mecanico gris carbone avec jantes et étriers rouge racing"
+          width="1280"
+          height="720"
+        />
+        <div class="hero-badge">
+          <span class="badge-score">92<span>/100</span></span>
+          <span class="badge-label">Indice Santé Moyen</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="pit-ticker" aria-hidden="true">
+  <div class="ticker-track">
+    @for (item of tickerItems; track $index) {
+      <span class="ticker-item">
+        <span class="ticker-square"></span>
+        {{ item }}
+      </span>
+    }
+    @for (item of tickerItems; track 'dup-' + $index) {
+      <span class="ticker-item">
+        <span class="ticker-square"></span>
+        {{ item }}
+      </span>
+    }
+  </div>
+</div>
+
+<section class="hub-spotlight">
+  <div class="container">
+    <div class="section-head">
+      <h2>Découvrez chaque module en action</h2>
+      <div class="spotlight-tabs" role="tablist" aria-label="Modules Mecanico">
+        @for (tab of spotlightTabs; track tab.key) {
+          <button
+            type="button"
+            role="tab"
+            [attr.aria-selected]="activeTab() === tab.key"
+            class="tab-pill"
+            [class.active]="activeTab() === tab.key"
+            (click)="selectTab(tab.key)"
+          >
+            {{ tab.label }}
+          </button>
+        }
+      </div>
+    </div>
+
+    <div class="spotlight-panel">
+      <div class="spotlight-copy" [attr.data-tab]="activeTab()">
+        <h3>{{ currentSpotlight().title }}</h3>
+        <p>{{ currentSpotlight().description }}</p>
+
+        @if (currentSpotlight().route) {
+          <a class="btn btn-primary" [routerLink]="currentSpotlight().route">
+            {{ currentSpotlight().ctaLabel }} →
+          </a>
+        } @else if (currentSpotlight().href) {
+          <a class="btn btn-primary" [href]="currentSpotlight().href">
+            {{ currentSpotlight().ctaLabel }} →
+          </a>
+        }
+      </div>
+
+      <div class="spotlight-stage">
+        @if (activeTab() === 'passport') {
+          <div class="stage-passport">
+            <img
+              class="stage-photo"
+              src="/dashboard-cockpit.jpg"
+              alt="Cockpit sportif avec volant carbone et compteur digital rouge"
+            />
+            <div class="telemetry-card">
+              <div class="tacho-wrap">
+                <svg class="tacho-svg" viewBox="0 0 120 120" aria-hidden="true">
+                  <circle class="gauge-bg" cx="60" cy="60" r="48" />
+                  <circle class="gauge-fill" cx="60" cy="60" r="48" />
+                  <g class="tacho-needle">
+                    <line x1="60" y1="60" x2="60" y2="20" stroke="#E03E36" stroke-width="3" stroke-linecap="round" />
+                    <circle cx="60" cy="60" r="5" fill="#FFFFFF" />
+                  </g>
+                </svg>
+                <div class="gauge-center">
+                  <strong>92</strong>
+                  <small>RPM / Santé</small>
+                </div>
+              </div>
+              <div class="factor-bars">
+                <div class="factor-row">
+                  <span>Entretien</span>
+                  <div class="bar"><div class="fill" style="width: 96%"></div></div>
+                </div>
+                <div class="factor-row">
+                  <span>Documents</span>
+                  <div class="bar"><div class="fill" style="width: 90%"></div></div>
+                </div>
+                <div class="factor-row">
+                  <span>Kilométrage</span>
+                  <div class="bar"><div class="fill" style="width: 88%"></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        } @else if (activeTab() === 'marketplace') {
+          <div class="stage-parts">
+            <img
+              class="stage-photo"
+              src="/parts-showcase.jpg"
+              alt="Pièces automobiles performance : disque de frein, étrier rouge et turbo"
+            />
+            <div class="parts-specs">
+              <div class="spec-chip">
+                <strong>Freinage</strong>
+                <span>Disques &amp; Étriers</span>
+              </div>
+              <div class="spec-chip">
+                <strong>Moteur</strong>
+                <span>Turbos &amp; Embrayages</span>
+              </div>
+              <div class="spec-chip">
+                <strong>Châssis</strong>
+                <span>Amortisseurs &amp; Pneus</span>
+              </div>
+            </div>
+          </div>
+        } @else if (activeTab() === 'dispatch') {
+          <div class="stage-radar">
+            <div class="radar-photo-wrap">
+              <img
+                class="stage-photo"
+                src="/roadside-assistance.jpg"
+                alt="Dépanneuse plateau Mecanico en intervention sur boulevard"
+              />
+              <svg class="radar-overlay" viewBox="0 0 420 140" aria-hidden="true">
+                <path
+                  d="M 48 108 Q 180 28 368 58"
+                  fill="none"
+                  stroke="rgba(255,255,255,0.45)"
+                  stroke-width="2.5"
+                  stroke-dasharray="6 6"
+                />
+                <path d="M 48 108 Q 180 28 368 58" fill="none" stroke="#E03E36" stroke-width="3" />
+                <circle class="radar-pulse" cx="368" cy="58" r="16" fill="rgba(224,62,54,0.3)" />
+                <circle cx="368" cy="58" r="6" fill="#E03E36" />
+                <circle cx="48" cy="108" r="6" fill="#FFFFFF" />
+                <circle r="6" fill="#E03E36" stroke="#FFFFFF" stroke-width="2">
+                  <animateMotion dur="3.4s" repeatCount="indefinite" path="M 48 108 Q 180 28 368 58" />
+                </circle>
+              </svg>
+            </div>
+            <div class="radar-meta">
+              <div>
+                <strong>Karim Assistance · Dépanneuse plateau</strong>
+                <span>En route vers votre position</span>
+              </div>
+              <span class="eta-pill">ETA 4 min</span>
+            </div>
+          </div>
+        } @else {
+          <div class="stage-fleet">
+            <div class="fleet-card">
+              <span class="fleet-role">Conducteur</span>
+              <strong>Suivi personnel</strong>
+              <p>Carnet d’entretien, rappels 10 000 km et commandes de pièces.</p>
+            </div>
+            <div class="fleet-card">
+              <span class="fleet-role">Gestionnaire</span>
+              <strong>Vision multi-véhicules</strong>
+              <p>Supervision du parc, coûts d’atelier et alertes documents.</p>
+            </div>
+            <div class="fleet-card">
+              <span class="fleet-role">Prestataire</span>
+              <strong>Interventions &amp; Ventes</strong>
+              <p>Missions de dépannage et gestion des annonces pièces.</p>
+            </div>
+            <div class="fleet-card">
+              <span class="fleet-role">Profil</span>
+              <strong>Adresses &amp; Sécurité</strong>
+              <p>Coordonnées synchronisées pour vos livraisons et interventions.</p>
+            </div>
+          </div>
+        }
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="hub-services">
+  <div class="container">
+    <div class="section-head">
+      <h2>Accès direct à vos services</h2>
+      <p class="section-note">
+        Passez librement de votre profil au carnet véhicule, au catalogue de pièces et au suivi de
+        dépannage.
+      </p>
+    </div>
+
+    <div class="bento-grid">
+      @for (mod of modules; track mod.name) {
+        <article class="service-card" [class.service-card--featured]="mod.featured">
+          <div class="service-top">
+            <span class="service-tag">{{ mod.tag }}</span>
+          </div>
+
+          <h3>{{ mod.name }}</h3>
+          <p>{{ mod.description }}</p>
+
+          <div class="service-actions">
+            @if (mod.route) {
+              <a class="btn btn-primary" [routerLink]="mod.route">
+                {{ mod.ctaLabel }}
+                <span class="btn-arrow" aria-hidden="true">→</span>
+              </a>
+            } @else if (mod.href) {
+              <a class="btn btn-primary" [href]="mod.href">
+                {{ mod.ctaLabel }}
+                <span class="btn-arrow" aria-hidden="true">→</span>
+              </a>
+            }
+          </div>
+        </article>
+      }
+    </div>
+  </div>
+</section>
+
+<section class="hub-journey">
+  <div class="container">
+    <div class="section-head">
+      <h2>Parcours conducteur</h2>
+      <p class="section-note">De l’inscription à l’intervention routière en quatre étapes.</p>
+    </div>
+
+    <div class="mc-road-scene" aria-hidden="true">
+      <div class="mc-road-copy">
+        <strong>Route maîtrisée, zéro imprévu.</strong>
+        <span>Suivi kilométrique, pièces vérifiées et dépannage en continu.</span>
+      </div>
+      <svg class="mc-car-svg" viewBox="0 0 260 72" fill="none">
+        <line class="mc-road-line" x1="10" y1="62" x2="250" y2="62" stroke="rgba(255,255,255,0.28)" stroke-width="2" stroke-dasharray="14 10" />
+        <line class="mc-speed-line" x1="20" y1="22" x2="54" y2="22" stroke="#E03E36" stroke-width="2" stroke-linecap="round" />
+        <line class="mc-speed-line mc-speed-line--delay" x1="14" y1="32" x2="42" y2="32" stroke="rgba(255,255,255,0.45)" stroke-width="1.5" stroke-linecap="round" />
+        <g class="mc-car-body">
+          <path d="M56 46 L68 29 Q78 20 108 19 L154 19 Q175 20 192 31 L224 35 Q232 37 232 45 L232 49 L52 49 Z" fill="#1f1f23" stroke="#E03E36" stroke-width="2" />
+          <path d="M90 31 L106 23 L148 23 L166 31 Z" fill="rgba(255,255,255,0.16)" />
+          <rect x="220" y="38" width="10" height="4" rx="2" fill="#fde047" />
+          <rect x="54" y="38" width="8" height="4" rx="2" fill="#E03E36" />
+        </g>
+        <g class="mc-wheel">
+          <circle cx="92" cy="50" r="10" fill="#141414" stroke="#ffffff" stroke-width="2.2" />
+          <line x1="92" y1="42" x2="92" y2="58" stroke="#E03E36" stroke-width="1.6" />
+          <line x1="84" y1="50" x2="100" y2="50" stroke="#E03E36" stroke-width="1.6" />
+        </g>
+        <g class="mc-wheel">
+          <circle cx="192" cy="50" r="10" fill="#141414" stroke="#ffffff" stroke-width="2.2" />
+          <line x1="192" y1="42" x2="192" y2="58" stroke="#E03E36" stroke-width="1.6" />
+          <line x1="184" y1="50" x2="200" y2="50" stroke="#E03E36" stroke-width="1.6" />
+        </g>
+      </svg>
+    </div>
+
+    <div class="journey-track">
+      <div class="journey-step">
+        <span class="step-dot"></span>
+        <strong>Créez votre profil</strong>
+        <p>Enregistrez vos coordonnées et adresses de livraison ou d’intervention.</p>
+      </div>
+      <div class="journey-step">
+        <span class="step-dot"></span>
+        <strong>Ajoutez vos véhicules</strong>
+        <p>Obtenez votre score de santé et vos alertes d’entretien 10 000 km.</p>
+      </div>
+      <div class="journey-step">
+        <span class="step-dot"></span>
+        <strong>Commandez vos pièces</strong>
+        <p>Trouvez des pièces certifiées par marque, modèle et ville.</p>
+      </div>
+      <div class="journey-step">
+        <span class="step-dot"></span>
+        <strong>Suivez le dépanneur</strong>
+        <p>Visualisez le trajet et l’arrivée du dépanneur en temps réel.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="hub-atelier">
+  <div class="container atelier-box">
+    <div class="atelier-copy">
+      <h2>L’EXPERTISE MÉCANIQUE À PORTÉE DE MAIN</h2>
+      <p>
+        Conçu pour les conducteurs exigeants, les gestionnaires de flotte et les professionnels de
+        l’automobile.
+      </p>
+      <div class="atelier-stats">
+        <div>
+          <strong>20+</strong>
+          <span>Marques au catalogue</span>
+        </div>
+        <div>
+          <strong>0–100</strong>
+          <span>Score de santé véhicule</span>
+        </div>
+        <div>
+          <strong>24/7</strong>
+          <span>Assistance géolocalisée</span>
+        </div>
+      </div>
+    </div>
+    <div class="atelier-media">
+      <img
+        src="/workshop-showcase.jpg"
+        alt="Baie d'atelier mécanique Mecanico"
+        width="1280"
+        height="720"
+      />
+    </div>
+  </div>
+</section>

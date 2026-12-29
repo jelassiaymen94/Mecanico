@@ -1,0 +1,265 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Mecanico · API Gateway (:8084)</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        --bg: #f4f4f5;
+        --surface: #ffffff;
+        --text: #141414;
+        --muted: #52525b;
+        --border: rgba(20, 20, 20, 0.1);
+        --red: #e03e36;
+        --red-dark: #c22b24;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--text);
+        font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+        line-height: 1.5;
+      }
+      .wrap {
+        width: min(100% - 2rem, 1080px);
+        margin: 0 auto;
+        padding: 2.5rem 0 3.5rem;
+      }
+      header {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        align-items: center;
+        gap: 1rem;
+        padding-bottom: 1.5rem;
+        border-bottom: 1px solid var(--border);
+        margin-bottom: 2rem;
+      }
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+      }
+      .mark {
+        width: 2.25rem;
+        height: 2.25rem;
+        display: grid;
+        place-items: center;
+        background: var(--text);
+        border-bottom: 3px solid var(--red);
+        border-radius: 6px;
+        color: #fff;
+        font-family: 'Barlow Condensed', sans-serif;
+        font-size: 1.3rem;
+        font-weight: 700;
+      }
+      h1 {
+        margin: 0;
+        font-family: 'Barlow Condensed', sans-serif;
+        font-size: 2rem;
+        letter-spacing: 0.02em;
+      }
+      .pill {
+        font-family: 'JetBrains Mono', monospace;
+        font-size: 0.78rem;
+        padding: 0.35rem 0.7rem;
+        border-radius: 8px;
+        background: var(--text);
+        color: #f4f4f5;
+      }
+      .pill span {
+        color: #4ade80;
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+        gap: 1rem;
+        margin-bottom: 1.5rem;
+      }
+      .card {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 1.25rem;
+        display: flex;
+        flex-direction: column;
+        gap: 0.5rem;
+      }
+      .card small {
+        font-family: 'JetBrains Mono', monospace;
+        font-size: 0.75rem;
+        color: var(--red);
+        font-weight: 600;
+      }
+      .card h2 {
+        margin: 0;
+        font-size: 1.05rem;
+      }
+      .card p {
+        margin: 0;
+        font-size: 0.85rem;
+        color: var(--muted);
+        flex: 1;
+      }
+      .links {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+        margin-top: 0.6rem;
+      }
+      a.btn {
+        display: inline-block;
+        padding: 0.45rem 0.75rem;
+        border-radius: 8px;
+        font-size: 0.8rem;
+        font-weight: 600;
+        text-decoration: none;
+        background: var(--red);
+        color: #fff;
+      }
+      a.btn:hover {
+        background: var(--red-dark);
+      }
+      a.ghost {
+        background: var(--bg);
+        color: var(--text);
+        border: 1px solid var(--border);
+      }
+      a.ghost:hover {
+        border-color: var(--text);
+      }
+      .bar {
+        background: var(--text);
+        color: #f4f4f5;
+        border-radius: 12px;
+        padding: 1rem 1.25rem;
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        align-items: center;
+        gap: 1rem;
+      }
+      .bar a {
+        color: #f4f4f5;
+        font-size: 0.82rem;
+        text-decoration: none;
+        padding: 0.35rem 0.65rem;
+        border: 1px solid rgba(255, 255, 255, 0.16);
+        border-radius: 6px;
+      }
+      .bar a:hover {
+        border-color: var(--red);
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <header>
+        <div class="brand">
+          <div class="mark">M</div>
+          <div>
+            <h1>MECANICO · API GATEWAY</h1>
+            <div style="font-size: 0.85rem; color: var(--muted)">
+              Spring Cloud Gateway · Routage unifié vers 7 microservices
+            </div>
+          </div>
+        </div>
+        <div class="pill"><span>●</span> PORT :8084</div>
+      </header>
+
+      <div class="grid">
+        <article class="card">
+          <small>mecanico-user-service · :8083</small>
+          <h2>Users &amp; Access</h2>
+          <p>/api/auth/**, /api/users/**, /api/admin/users/**</p>
+          <div class="links">
+            <a class="btn" href="http://localhost:4200">Portail :4200</a>
+            <a class="btn ghost" href="http://localhost:8083/swagger-ui.html">Swagger</a>
+          </div>
+        </article>
+
+        <article class="card">
+          <small>mecanico-vehicle-passport-service · :8082</small>
+          <h2>Vehicle Passport</h2>
+          <p>/api/vehicles/**, /api/catalog/**, /api/dashboard/**</p>
+          <div class="links">
+            <a class="btn" href="http://localhost:4201">Portail :4201</a>
+            <a class="btn ghost" href="http://localhost:8082/swagger-ui.html">Swagger</a>
+          </div>
+        </article>
+
+        <article class="card">
+          <small>marketplace-service · :8085</small>
+          <h2>Parts Marketplace</h2>
+          <p>/api/v1/listings/**, /api/v1/orders/**</p>
+          <div class="links">
+            <a class="btn" href="http://localhost:4202/marketplace">Portail :4202</a>
+            <a class="btn ghost" href="http://localhost:8085/swagger-ui.html">Swagger</a>
+          </div>
+        </article>
+
+        <article class="card">
+          <small>dispatch-service · :8086</small>
+          <h2>Live Dispatch &amp; Tracking</h2>
+          <p>/api/v1/providers/**, /api/v1/service-requests/**</p>
+          <div class="links">
+            <a class="btn" href="http://localhost:4202/dispatch">Portail :4202</a>
+            <a class="btn ghost" href="http://localhost:8086/swagger-ui.html">Swagger</a>
+          </div>
+        </article>
+
+        <article class="card">
+          <small>billing-service · :8087</small>
+          <h2>Billing &amp; Payments</h2>
+          <p>/billing/**, /api/billing/**</p>
+          <div class="links">
+            <a class="btn" href="http://localhost:4202/billing">Portail :4202</a>
+            <a class="btn ghost" href="http://localhost:8087/swagger-ui.html">Swagger</a>
+          </div>
+        </article>
+
+        <article class="card">
+          <small>provider-service · :8088</small>
+          <h2>Garages &amp; Providers</h2>
+          <p>/api/providers/**, /api/services/**, /api/availability/**</p>
+          <div class="links">
+            <a class="btn" href="http://localhost:4202/providers">Portail :4202</a>
+            <a class="btn ghost" href="http://localhost:8088/swagger-ui.html">Swagger</a>
+          </div>
+        </article>
+
+        <article class="card">
+          <small>request-service · :8089</small>
+          <h2>Service Requests</h2>
+          <p>/api/requests/**</p>
+          <div class="links">
+            <a class="btn" href="http://localhost:4202/requests">Portail :4202</a>
+            <a class="btn ghost" href="http://localhost:8089/swagger-ui.html">Swagger</a>
+          </div>
+        </article>
+      </div>
+
+      <div class="bar">
+        <div style="font-size: 0.85rem">
+          <strong>Plateforme Mecanico</strong> — Animés par la passion. Propulsés par l’expertise.
+        </div>
+        <div style="display: flex; flex-wrap: wrap; gap: 0.5rem">
+          <a href="http://localhost:4202">Mecanico Hub :4202</a>
+          <a href="http://localhost:8761">Eureka :8761</a>
+          <a href="/actuator/gateway/routes">Gateway Routes JSON</a>
+          <a href="/actuator/health">Health</a>
+        </div>
+      </div>
+    </div>
+  </body>
+</html>

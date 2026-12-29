@@ -1,0 +1,97 @@
+<div class="page-header">
+  <div>
+    <span class="eyebrow">Administration</span>
+    <h1>Vehicle fleet &amp; Passports</h1>
+    <p>Inspect registered vehicles, health scores and trigger maintenance reminder scans.</p>
+  </div>
+  <button type="button" class="btn btn-brand" (click)="runScan()" [disabled]="scanning()">
+    <i class="bi bi-radar me-1"></i> {{ scanning() ? 'Scanning…' : 'Run reminder scan' }}
+  </button>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-6 col-xl-4">
+    <div class="surface stat-card py-3">
+      <div class="stat-head"><span>Total vehicles</span><i class="bi bi-car-front text-primary"></i></div>
+      <div class="stat-value" style="font-size: 1.5rem">{{ vehicles().length }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-xl-4">
+    <div class="surface stat-card py-3">
+      <div class="stat-head"><span>Active</span><i class="bi bi-check-circle text-success"></i></div>
+      <div class="stat-value" style="font-size: 1.5rem">{{ activeCount() }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-xl-4">
+    <div class="surface stat-card py-3">
+      <div class="stat-head"><span>Avg health score</span><i class="bi bi-speedometer2 text-info"></i></div>
+      <div class="stat-value" style="font-size: 1.5rem">{{ avgScore() }}/100</div>
+    </div>
+  </div>
+</div>
+
+<div class="surface">
+  <div class="surface-header">
+    <form class="filter-row" (ngSubmit)="load()">
+      <div class="filter-search">
+        <i class="bi bi-search"></i>
+        <input class="form-control" [(ngModel)]="search" name="search" placeholder="Search plate, VIN, brand…" />
+      </div>
+      <select class="form-select" [(ngModel)]="status" name="status" (change)="load()">
+        <option value="">All statuses</option>
+        <option value="ACTIVE">ACTIVE</option>
+        <option value="IN_REPAIR">IN_REPAIR</option>
+        <option value="SOLD">SOLD</option>
+        <option value="ARCHIVED">ARCHIVED</option>
+      </select>
+      <button type="submit" class="btn btn-brand btn-sm">Apply</button>
+    </form>
+  </div>
+
+  @if (error()) {
+    <div class="alert alert-danger m-3 py-2 px-3 small">{{ error() }}</div>
+  }
+
+  <div class="table-responsive">
+    <table class="table table-app align-middle">
+      <thead>
+        <tr>
+          <th>Vehicle</th>
+          <th>Plate / VIN</th>
+          <th>Mileage</th>
+          <th>Health</th>
+          <th>Status</th>
+          <th class="text-end">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        @if (loading()) {
+          <tr><td colspan="6" class="text-center py-4 text-muted">Loading vehicles…</td></tr>
+        } @else if (vehicles().length === 0) {
+          <tr><td colspan="6" class="text-center py-4 text-muted">No vehicles found.</td></tr>
+        } @else {
+          @for (v of vehicles(); track v.id) {
+            <tr>
+              <td>
+                <strong>{{ v.brandName }} {{ v.modelName }}</strong>
+                <div class="small text-muted">{{ v.year }} · {{ v.fuelType }}</div>
+              </td>
+              <td>
+                <span class="badge text-bg-dark me-1">{{ v.plate }}</span>
+                <span class="small text-muted">{{ v.vin }}</span>
+              </td>
+              <td>{{ v.mileage | number: '1.0-0' }} km</td>
+              <td><strong>{{ v.healthScore }}/100</strong> <span class="small text-muted">({{ v.healthGrade }})</span></td>
+              <td><span class="badge text-bg-secondary">{{ v.status }}</span></td>
+              <td class="text-end">
+                <button type="button" class="btn btn-sm btn-outline-danger" (click)="remove(v)">
+                  <i class="bi bi-trash"></i>
+                </button>
+              </td>
+            </tr>
+          }
+        }
+      </tbody>
+    </table>
+  </div>
+</div>

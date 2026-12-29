@@ -1,0 +1,45 @@
+.auth-card--wide {
+  width: min(34rem, 100%);
+}
+
+.role-options {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.role-option {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+  border: 1px solid var(--mc-line);
+  border-radius: 0.7rem;
+  padding: 0.55rem 0.75rem;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.role-option:hover {
+  border-color: #bfdbfe;
+  background: #f8fbff;
+}
+
+.role-option.selected {
+  border-color: var(--mc-brand);
+  background: var(--mc-brand-soft);
+}
+
+.role-option input {
+  margin-top: 0.2rem;
+  accent-color: var(--mc-brand);
+}
+
+.role-option strong {
+  display: block;
+  font-size: 0.85rem;
+}
+
+.role-option small {
+  display: block;
+  color: var(--mc-muted);
+  font-size: 0.75rem;
+}

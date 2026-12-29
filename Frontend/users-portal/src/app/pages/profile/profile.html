@@ -1,0 +1,251 @@
+<div class="page-header">
+  <div>
+    <span class="eyebrow">Account</span>
+    <h1>My profile &amp; workspace</h1>
+    <p>Check your personal details, saved addresses, vehicles and Mecanico services in one place.</p>
+  </div>
+  <div class="d-flex flex-wrap gap-2">
+    <a routerLink="/addresses" class="btn btn-soft btn-sm">
+      <i class="bi bi-geo-alt me-1"></i> Addresses ({{ addresses().length }})
+    </a>
+    <a href="http://localhost:4201/vehicles" class="btn btn-soft btn-sm">
+      <i class="bi bi-car-front me-1"></i> My vehicles
+    </a>
+    @if (isAdmin()) {
+      <a routerLink="/admin/users" class="btn btn-brand btn-sm">
+        <i class="bi bi-speedometer2 me-1"></i> Admin Dashboard
+      </a>
+    }
+  </div>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-8">
+    <div class="surface">
+      <div class="surface-header">
+        <div>
+          <div class="section-title">Personal information</div>
+          <div class="text-muted-app small">Visible to you and to platform administrators.</div>
+        </div>
+      </div>
+      <div class="surface-body">
+        @if (profileError()) {
+          <div class="alert alert-danger py-2 px-3 small" role="alert">{{ profileError() }}</div>
+        }
+
+        <form [formGroup]="profileForm" (ngSubmit)="saveProfile()" novalidate>
+          <div class="row g-3">
+            <div class="col-sm-6">
+              <label class="form-label" for="firstName">First name</label>
+              <input id="firstName" class="form-control" formControlName="firstName" />
+              @if (profileForm.controls.firstName.touched && profileForm.controls.firstName.invalid) {
+                <div class="text-danger small mt-1">First name is required.</div>
+              }
+            </div>
+            <div class="col-sm-6">
+              <label class="form-label" for="lastName">Last name</label>
+              <input id="lastName" class="form-control" formControlName="lastName" />
+              @if (profileForm.controls.lastName.touched && profileForm.controls.lastName.invalid) {
+                <div class="text-danger small mt-1">Last name is required.</div>
+              }
+            </div>
+            <div class="col-sm-6">
+              <label class="form-label" for="phone">Phone</label>
+              <input id="phone" class="form-control" formControlName="phone" placeholder="+216 ..." />
+            </div>
+            <div class="col-sm-6">
+              <label class="form-label" for="dateOfBirth">Date of birth</label>
+              <input id="dateOfBirth" type="date" class="form-control" formControlName="dateOfBirth" />
+            </div>
+            <div class="col-sm-6">
+              <label class="form-label" for="companyName">Company</label>
+              <input id="companyName" class="form-control" formControlName="companyName" />
+            </div>
+            <div class="col-sm-6">
+              <label class="form-label" for="avatarUrl">Avatar URL</label>
+              <input id="avatarUrl" class="form-control" formControlName="avatarUrl" placeholder="https://..." />
+            </div>
+            <div class="col-12">
+              <label class="form-label" for="bio">Bio</label>
+              <textarea id="bio" class="form-control" rows="4" formControlName="bio" maxlength="1000"></textarea>
+              <div class="text-muted-app small mt-1 text-end">
+                {{ profileForm.controls.bio.value.length }} / 1000
+              </div>
+            </div>
+          </div>
+
+          <div class="d-flex justify-content-end mt-4">
+            <button type="submit" class="btn btn-brand" [disabled]="savingProfile()">
+              @if (savingProfile()) {
+                <span class="spinner-border spinner-border-sm me-2"></span>
+              }
+              Save changes
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <div class="surface mt-3">
+      <div class="surface-header">
+        <div>
+          <div class="section-title">Password &amp; security</div>
+          <div class="text-muted-app small">Use at least 8 characters. The change is effective immediately.</div>
+        </div>
+      </div>
+      <div class="surface-body">
+        @if (passwordError()) {
+          <div class="alert alert-danger py-2 px-3 small" role="alert">{{ passwordError() }}</div>
+        }
+        <form [formGroup]="passwordForm" (ngSubmit)="changePassword()" novalidate>
+          <div class="row g-3">
+            <div class="col-12">
+              <label class="form-label" for="currentPassword">Current password</label>
+              <input
+                id="currentPassword"
+                type="password"
+                class="form-control"
+                formControlName="currentPassword"
+                autocomplete="current-password"
+              />
+            </div>
+            <div class="col-sm-6">
+              <label class="form-label" for="newPassword">New password</label>
+              <input
+                id="newPassword"
+                type="password"
+                class="form-control"
+                formControlName="newPassword"
+                autocomplete="new-password"
+              />
+              @if (passwordForm.controls.newPassword.touched && passwordForm.controls.newPassword.invalid) {
+                <div class="text-danger small mt-1">Use at least 8 characters.</div>
+              }
+            </div>
+            <div class="col-sm-6">
+              <label class="form-label" for="confirmNewPassword">Confirm new password</label>
+              <input
+                id="confirmNewPassword"
+                type="password"
+                class="form-control"
+                formControlName="confirmNewPassword"
+                autocomplete="new-password"
+              />
+              @if (passwordForm.errors?.['mismatch'] && passwordForm.controls.confirmNewPassword.touched) {
+                <div class="text-danger small mt-1">Passwords do not match.</div>
+              }
+            </div>
+          </div>
+          <div class="d-flex justify-content-end mt-4">
+            <button type="submit" class="btn btn-soft" [disabled]="savingPassword()">
+              @if (savingPassword()) {
+                <span class="spinner-border spinner-border-sm me-2"></span>
+              }
+              Update password
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-4">
+    <div class="surface">
+      <div class="surface-body text-center">
+        <span class="avatar avatar-lg mb-3">
+          @if (profileForm.controls.avatarUrl.value) {
+            <img [src]="profileForm.controls.avatarUrl.value" alt="Avatar preview" />
+          } @else {
+            {{ (profileForm.controls.firstName.value.charAt(0) || 'M') + (profileForm.controls.lastName.value.charAt(0) || 'C') }}
+          }
+        </span>
+        <h3 class="mb-1" style="font-size: 1.1rem">
+          {{ profileForm.controls.firstName.value || 'Mecanico' }}
+          {{ profileForm.controls.lastName.value }}
+        </h3>
+        <div class="text-muted-app small mb-2">{{ user()?.email }}</div>
+        <span class="badge-soft" [class]="'badge-soft badge-soft--' + (user()?.role ?? '').toLowerCase()">
+          {{ roleLabel() }}
+        </span>
+        <span class="badge-soft ms-1" [class]="'badge-soft badge-soft--' + (user()?.status ?? '').toLowerCase()">
+          {{ statusLabel() }}
+        </span>
+      </div>
+      <div class="surface-body border-top pt-3">
+        <dl class="account-list mb-0">
+          <div>
+            <dt>Email verified</dt>
+            <dd>{{ user()?.emailVerified ? 'Yes' : 'No' }}</dd>
+          </div>
+          <div>
+            <dt>Member since</dt>
+            <dd>{{ memberSince() }}</dd>
+          </div>
+          <div>
+            <dt>Last sign-in</dt>
+            <dd>{{ lastLogin() }}</dd>
+          </div>
+          <div>
+            <dt>Account ID</dt>
+            <dd>#{{ user()?.id }}</dd>
+          </div>
+        </dl>
+      </div>
+    </div>
+
+    <div class="surface mt-3">
+      <div class="surface-header">
+        <div>
+          <div class="section-title">Saved addresses</div>
+          <div class="text-muted-app small">Used for roadside dispatch &amp; parts delivery.</div>
+        </div>
+        <a routerLink="/addresses" class="btn btn-soft btn-sm">Manage</a>
+      </div>
+      <div class="surface-body">
+        @if (addressesLoading()) {
+          <div class="text-muted-app small">Loading addresses...</div>
+        } @else if (addresses().length === 0) {
+          <div class="text-muted-app small">
+            No addresses saved yet. <a routerLink="/addresses">Add an address</a>
+          </div>
+        } @else {
+          <div class="d-grid gap-2">
+            @for (addr of addresses(); track addr.id) {
+              <div class="p-2 border rounded-3 d-flex justify-content-between align-items-start gap-2">
+                <div>
+                  <strong class="d-block" style="font-size: 0.85rem">{{ addr.label }}</strong>
+                  <span class="text-muted-app small">
+                    {{ addr.street }}, {{ addr.city }} {{ addr.postalCode }}
+                  </span>
+                </div>
+                @if (addr.defaultAddress) {
+                  <span class="badge-soft badge-soft--active">Default</span>
+                }
+              </div>
+            }
+          </div>
+        }
+      </div>
+    </div>
+
+    <div class="surface mt-3">
+      <div class="surface-header">
+        <div class="section-title">My Mecanico spaces</div>
+      </div>
+      <div class="surface-body d-grid gap-2">
+        <a href="http://localhost:4201/vehicles" class="btn btn-soft btn-sm text-start d-flex justify-content-between align-items-center">
+          <span><i class="bi bi-car-front me-2"></i>My vehicles &amp; health</span>
+          <i class="bi bi-arrow-right"></i>
+        </a>
+        <a href="http://localhost:4202/marketplace" class="btn btn-soft btn-sm text-start d-flex justify-content-between align-items-center">
+          <span><i class="bi bi-shop me-2"></i>Parts marketplace</span>
+          <i class="bi bi-arrow-right"></i>
+        </a>
+        <a href="http://localhost:4202/dispatch" class="btn btn-soft btn-sm text-start d-flex justify-content-between align-items-center">
+          <span><i class="bi bi-geo-alt me-2"></i>Roadside dispatch</span>
+          <i class="bi bi-arrow-right"></i>
+        </a>
+      </div>
+    </div>
+  </div>
+</div>
