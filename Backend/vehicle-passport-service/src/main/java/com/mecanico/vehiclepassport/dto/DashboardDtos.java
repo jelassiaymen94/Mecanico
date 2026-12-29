@@ -48,6 +48,7 @@ public final class DashboardDtos {
             Long vehicleId,
             Long documentId,
             Long reminderId,
+            Long userId,
             String eventType,
             String message,
             String channel,

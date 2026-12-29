@@ -142,3 +142,7 @@
 .btn-icon:disabled {
   opacity: 0.45;
 }
+
+/* Studio component finish */
+.filter-bar { border-radius: 22px; border: 1px solid var(--studio-edge); box-shadow: var(--studio-shadow); background: var(--studio-glass); }
+.pager-number { border-radius: 12px; }

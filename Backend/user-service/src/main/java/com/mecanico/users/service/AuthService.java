@@ -9,6 +9,7 @@ import com.mecanico.users.exception.ApiException;
 import com.mecanico.users.repository.RefreshTokenRepository;
 import com.mecanico.users.repository.UserRepository;
 import com.mecanico.users.security.JwtService;
+import com.mecanico.users.service.PwnedPasswordsService;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -26,19 +27,28 @@ public class AuthService {
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
     private final UserMapper mapper;
+    private final PwnedPasswordsService pwnedPasswords;
     private final long refreshTokenDays;
+    private final AuditService audit;
+    private final TotpService totp;
 
     public AuthService(UserRepository users,
                        RefreshTokenRepository refreshTokens,
                        PasswordEncoder passwordEncoder,
                        JwtService jwtService,
                        UserMapper mapper,
+                       PwnedPasswordsService pwnedPasswords,
+                       AuditService audit,
+                       TotpService totp,
                        @Value("${mecanico.security.jwt.refresh-token-days:7}") long refreshTokenDays) {
         this.users = users;
         this.refreshTokens = refreshTokens;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
         this.mapper = mapper;
+        this.pwnedPasswords = pwnedPasswords;
+        this.audit = audit;
+        this.totp = totp;
         this.refreshTokenDays = refreshTokenDays;
     }
 
@@ -53,6 +63,10 @@ public class AuthService {
             throw ApiException.conflict("An account already exists with this phone number");
         }
         validatePassword(request.password());
+        if (pwnedPasswords.isPwned(request.password())) {
+            throw ApiException.badRequest(
+                    "This password has appeared in a known data breach. Please choose a different password.");
+        }
 
         UserRole role = request.role() == null ? UserRole.DRIVER : request.role();
         if (role != UserRole.DRIVER && role != UserRole.PROVIDER) {
@@ -77,12 +91,25 @@ public class AuthService {
     public AuthDtos.AuthResponse login(AuthDtos.LoginRequest request, String userAgent, String ipAddress) {
         User user = users.findByEmailIgnoreCase(normalizeEmail(request.email()))
                 .orElseThrow(() -> ApiException.unauthorized("Invalid email or password"));
+        if (user.getLockedUntil() != null && user.getLockedUntil().isAfter(LocalDateTime.now())) {
+            audit.record(user.getId(), "LOGIN_LOCKED", "Login blocked while account is locked", ipAddress, userAgent);
+            throw ApiException.unauthorized("Too many failed attempts. Try again later.");
+        }
         if (!passwordEncoder.matches(request.password(), user.getPasswordHash())) {
+            user.setFailedLoginAttempts(user.getFailedLoginAttempts() + 1);
+            if (user.getFailedLoginAttempts() >= 5) user.setLockedUntil(LocalDateTime.now().plusMinutes(15));
+            users.save(user);
+            audit.record(user.getId(), "LOGIN_FAILED", "Invalid password", ipAddress, userAgent);
             throw ApiException.unauthorized("Invalid email or password");
         }
+        user.setFailedLoginAttempts(0); user.setLockedUntil(null);
         ensureCanLogin(user);
+        if (totp.requires(user) && (request.totpCode() == null || !totp.validForUser(user, request.totpCode()))) {
+            throw ApiException.unauthorized("A valid authenticator code is required");
+        }
         user.setLastLoginAt(LocalDateTime.now());
         users.save(user);
+        audit.record(user.getId(), "LOGIN_SUCCESS", "Password login succeeded", ipAddress, userAgent);
         return issueTokens(user, truncate(userAgent, 255), truncate(ipAddress, 64));
     }
 

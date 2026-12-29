@@ -177,6 +177,7 @@ CREATE TABLE IF NOT EXISTS notification_log (
   vehicle_id  BIGINT       NULL,
   document_id BIGINT       NULL,
   reminder_id BIGINT       NULL,
+  user_id BIGINT       NULL,
   event_type  ENUM('DOCUMENT_EXPIRING_30','DOCUMENT_EXPIRING_7','REMINDER_DUE','REMINDER_OVERDUE') NOT NULL,
   message     VARCHAR(500) NOT NULL,
   channel     ENUM('IN_APP','EMAIL','SMS') NOT NULL DEFAULT 'IN_APP',
@@ -428,3 +429,10 @@ VALUES
 -- CREATE USER IF NOT EXISTS 'mecanico'@'localhost' IDENTIFIED BY 'mecanico';
 -- GRANT ALL PRIVILEGES ON mecanico_vehicle_passport_db.* TO 'mecanico'@'localhost';
 -- FLUSH PRIVILEGES;
+
+CREATE TABLE IF NOT EXISTS vehicle_assignment (
+  id BIGINT NOT NULL AUTO_INCREMENT, vehicle_id BIGINT NOT NULL, driver_id BIGINT NOT NULL,
+  fleet_manager_id BIGINT NOT NULL, start_date DATE NOT NULL, end_date DATE NULL,
+  starting_mileage INT NULL, ending_mileage INT NULL, PRIMARY KEY (id),
+  KEY idx_assignment_vehicle (vehicle_id), KEY idx_assignment_driver_active (driver_id, end_date)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

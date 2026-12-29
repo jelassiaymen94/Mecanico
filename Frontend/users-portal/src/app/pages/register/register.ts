@@ -2,6 +2,7 @@ import { Component, inject, signal } from '@angular/core';
 import { AbstractControl, FormBuilder, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth.service';
+import { PwnedPasswordsService } from '../../core/pwned.service';
 import { apiErrorMessage } from '../../core/api-error';
 
 function passwordsMatch(control: AbstractControl): ValidationErrors | null {
@@ -20,10 +21,13 @@ export class RegisterComponent {
   private readonly fb = inject(FormBuilder);
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
+  private readonly pwned = inject(PwnedPasswordsService);
 
   readonly loading = signal(false);
   readonly error = signal('');
   readonly showPassword = signal(false);
+  readonly passwordPwned = signal(false);
+  readonly checkingPassword = signal(false);
 
   readonly roles = [
     { value: 'DRIVER', label: 'Driver', hint: 'Own and track personal vehicles.' },
@@ -45,13 +49,38 @@ export class RegisterComponent {
     { validators: passwordsMatch },
   );
 
-  submit(): void {
+  async checkPasswordBreach(): Promise<void> {
+    const password = this.form.controls.password.value;
+    if (!password || password.length < 8) {
+      this.passwordPwned.set(false);
+      return;
+    }
+    this.checkingPassword.set(true);
+    try {
+      this.passwordPwned.set(await this.pwned.isPwned(password));
+    } catch {
+      this.passwordPwned.set(false);
+    } finally {
+      this.checkingPassword.set(false);
+    }
+  }
+
+  async submit(): Promise<void> {
     if (this.form.invalid) {
       this.form.markAllAsTouched();
       return;
     }
+    const password = this.form.controls.password.value;
+    if (await this.pwned.isPwned(password)) {
+      this.passwordPwned.set(true);
+      this.error.set(
+        'This password has appeared in a known data breach. Please choose a different password.',
+      );
+      return;
+    }
     this.loading.set(true);
     this.error.set('');
+    this.passwordPwned.set(false);
     const value = this.form.getRawValue();
     this.auth
       .register({
@@ -72,3 +101,4 @@ export class RegisterComponent {
       });
   }
 }
+

@@ -1,9 +1,11 @@
+<div class="mx-tools" data-mx="true"></div>
 <section class="garage-page">
   <div class="container">
+<iframe src="/studio/viewer.html" title="Interactive concept vehicle studio" loading="lazy" style="display:block;width:100%;height:420px;border:0;border-radius:16px;margin:20px 0"></iframe>
     @if (!auth.user()) {
       <div class="garage-auth-gate card">
         <div class="gate-visual">
-          <img src="/dashboard-cockpit.jpg" alt="Cockpit automobile Mecanico" />
+          <img class="signature-photo" src="/dashboard-cockpit.jpg" alt="Cockpit automobile Mecanico" />
           <div class="gate-scrim"></div>
           <div class="gate-visual-copy">
             <h1>Mon Garage &amp; Passeport Santé</h1>
@@ -45,7 +47,7 @@
       </div>
     } @else {
       <header class="garage-hero">
-        <img class="hero-bg" src="/dashboard-cockpit.jpg" alt="" aria-hidden="true" />
+        <img class="hero-bg signature-photo" src="/dashboard-cockpit.jpg" alt="" aria-hidden="true" />
         <div class="hero-scrim" aria-hidden="true"></div>
 
         <div class="hero-content">
@@ -55,23 +57,7 @@
               Pilotez l'état de vos véhicules, anticipez les vidanges et accédez aux pièces
               compatibles en un clic.
             </p>
-            <svg class="mc-car-svg" style="margin-top: 0.75rem; width: 210px; height: 52px" viewBox="0 0 260 72" fill="none" aria-hidden="true">
-              <line class="mc-road-line" x1="10" y1="62" x2="250" y2="62" stroke="rgba(255,255,255,0.28)" stroke-width="2" stroke-dasharray="14 10" />
-              <g class="mc-car-body">
-                <path d="M56 46 L68 29 Q78 20 108 19 L154 19 Q175 20 192 31 L224 35 Q232 37 232 45 L232 49 L52 49 Z" fill="#18181b" stroke="#E03E36" stroke-width="2" />
-                <path d="M90 31 L106 23 L148 23 L166 31 Z" fill="rgba(255,255,255,0.16)" />
-                <rect x="220" y="38" width="10" height="4" rx="2" fill="#fde047" />
-                <rect x="54" y="38" width="8" height="4" rx="2" fill="#E03E36" />
-              </g>
-              <g class="mc-wheel">
-                <circle cx="92" cy="50" r="10" fill="#141414" stroke="#ffffff" stroke-width="2.2" />
-                <line x1="92" y1="42" x2="92" y2="58" stroke="#E03E36" stroke-width="1.6" />
-              </g>
-              <g class="mc-wheel">
-                <circle cx="192" cy="50" r="10" fill="#141414" stroke="#ffffff" stroke-width="2.2" />
-                <line x1="192" y1="42" x2="192" y2="58" stroke="#E03E36" stroke-width="1.6" />
-              </g>
-            </svg>
+            
           </div>
 
           <div class="hero-telemetry">

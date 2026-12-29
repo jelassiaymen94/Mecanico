@@ -18,6 +18,9 @@ export interface User {
   emailVerified: boolean;
   lastLoginAt?: string;
   createdAt: string;
+  emergencyContactName?: string;
+  emergencyContactPhone?: string;
+  bloodType?: string;
 }
 
 export interface AuthResponse {
@@ -41,6 +44,7 @@ export interface UserAddress {
   latitude?: number;
   longitude?: number;
   defaultAddress: boolean;
+  accessNotes?: string;
   createdAt: string;
 }
 
@@ -56,6 +60,7 @@ export interface AddressPayload {
   latitude?: number | null;
   longitude?: number | null;
   defaultAddress: boolean;
+  accessNotes?: string;
 }
 
 export interface UserStats {
@@ -85,6 +90,40 @@ export interface ProfilePayload {
   companyName?: string;
   bio?: string;
   dateOfBirth?: string;
+  emergencyContactName?: string;
+  emergencyContactPhone?: string;
+  bloodType?: string;
+}
+
+export interface DriverLicense {
+  id?: number;
+  licenseNumber: string;
+  categories: string;
+  issueDate: string;
+  expiryDate: string;
+  notification30Sent?: boolean;
+  notification7Sent?: boolean;
+}
+
+export interface UserSession {
+  id: number;
+  browser: string;
+  operatingSystem: string;
+  ipAddress?: string;
+  approximateCity?: string;
+  createdAt: string;
+  lastActiveAt: string;
+  current: boolean;
+}
+
+export interface NotificationPreferences {
+  quietStart: string;
+  quietEnd: string;
+  frequency: 'IMMEDIATE' | 'DAILY_DIGEST' | 'WEEKLY_SUMMARY';
+  documentsExpiring: boolean;
+  maintenanceReminders: boolean;
+  licenseExpiring: boolean;
+  securityLogins: boolean;
 }
 
 export interface AdminCreateUserPayload {

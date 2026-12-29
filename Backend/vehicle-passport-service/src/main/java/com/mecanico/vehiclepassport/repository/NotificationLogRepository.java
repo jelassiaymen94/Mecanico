@@ -12,6 +12,8 @@ public interface NotificationLogRepository extends JpaRepository<NotificationLog
 
     boolean existsByReminderIdAndEventType(Long reminderId, NotificationEventType eventType);
 
+    boolean existsByUserIdAndEventType(Long userId, NotificationEventType eventType);
+
     List<NotificationLog> findTop50ByOrderByCreatedAtDesc();
 
     void deleteByVehicleId(Long vehicleId);

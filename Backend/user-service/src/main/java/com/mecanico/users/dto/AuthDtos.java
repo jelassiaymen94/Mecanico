@@ -7,7 +7,8 @@ public final class AuthDtos {
 
     public record LoginRequest(
             @jakarta.validation.constraints.NotBlank @jakarta.validation.constraints.Email String email,
-            @jakarta.validation.constraints.NotBlank String password
+            @jakarta.validation.constraints.NotBlank String password,
+            String totpCode
     ) {
     }
 
@@ -27,6 +28,8 @@ public final class AuthDtos {
 
     public record LogoutRequest(@jakarta.validation.constraints.NotBlank String refreshToken) {
     }
+
+    public record VerificationRequest(@jakarta.validation.constraints.NotBlank String token) {}
 
     public record AuthResponse(
             String accessToken,

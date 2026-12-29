@@ -411,3 +411,17 @@ main {
   font-weight: 700;
   letter-spacing: 0.03em;
 }
+
+
+/* Mecanico — optical material system */
+ .site-header { top:10px; margin:10px auto 0; width:min(calc(100% - 24px),1320px); border:1px solid #ffffffed; border-radius:26px; background:#ffffffc9; backdrop-filter:blur(26px) saturate(160%); box-shadow:0 8px 30px #23364d15,inset 0 1px 0 white; } .brand-mark { border:0; border-radius:11px; background:#253141; } .brand-name { letter-spacing:-.045em; font-weight:750; } .main-nav a { border-radius:999px; font-weight:550; } .main-nav a.active { background:#fff; color:#202733; box-shadow:0 2px 8px #24364b15; } @media(max-width:700px){ .site-header { top:0; margin-top:0; width:100%; border-radius:0 0 20px 20px; } } 
+
+/* Studio component finish */
+
+.site-header { background: rgba(250,252,255,.88); backdrop-filter: blur(24px) saturate(160%); border-bottom: 1px solid white; box-shadow: 0 6px 30px #24364b12; }
+.brand-name,.main-nav a { color: #243244; }
+.main-nav a { border-radius: 10px; }
+.main-nav a.active { background: #e4eaf2; color: #18212d; }
+.profile-dropdown,.mc-modal { background: #f9fbfd; border-radius: 22px; box-shadow: 0 20px 70px #18212d35; }
+
+.site-header { background:rgba(250,251,252,.82); backdrop-filter:blur(24px) saturate(150%); border-bottom:1px solid #fff; box-shadow:0 4px 24px #171c2410; } .main-nav a.active { background:#fff; box-shadow:0 1px 5px #171c241c; color:#a51f2a; } .brand-mark { background:#171b21; }

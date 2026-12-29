@@ -59,7 +59,7 @@
           @if (auth.user()?.avatarUrl) {
             <img [src]="auth.user()?.avatarUrl" [alt]="auth.user()?.fullName" />
           } @else {
-            {{ auth.initials() }}
+            <img [src]="dicebearAvatar()" [alt]="auth.user()?.fullName" />
           }
         </span>
         <div class="sidebar-user-text">
@@ -100,7 +100,7 @@
               @if (auth.user()?.avatarUrl) {
                 <img [src]="auth.user()?.avatarUrl" [alt]="auth.user()?.fullName" />
               } @else {
-                {{ auth.initials() }}
+                <img [src]="dicebearAvatar()" [alt]="auth.user()?.fullName" />
               }
             </span>
             <i class="bi bi-chevron-down chevron-icon"></i>
@@ -184,7 +184,15 @@
               (click)="switchToAccount(acc.user.email)"
             >
               <span class="avatar">
-                {{ (acc.user.firstName.charAt(0) || 'M') + (acc.user.lastName.charAt(0) || 'C') }}
+                <img
+                  [src]="
+                    acc.user.avatarUrl ||
+                    ('https://api.dicebear.com/7.x/avataaars/svg?seed=' +
+                      avatarSeed(acc.user) +
+                      '&size=96')
+                  "
+                  [alt]="acc.user.fullName"
+                />
               </span>
               <span class="mc-account-info">
                 <strong>{{ acc.user.fullName }}</strong>

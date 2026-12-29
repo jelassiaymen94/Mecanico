@@ -14,6 +14,9 @@ import {
   UserRole,
   UserStats,
   UserStatus,
+  DriverLicense,
+  UserSession,
+  NotificationPreferences,
 } from './models';
 
 @Injectable({ providedIn: 'root' })
@@ -51,6 +54,38 @@ export class UsersApi {
 
   setDefaultAddress(id: number): Observable<UserAddress> {
     return this.http.patch<UserAddress>(`${this.base}/users/me/addresses/${id}/default`, {});
+  }
+
+  getLicense(): Observable<DriverLicense | null> {
+    return this.http.get<DriverLicense | null>(`${this.base}/users/me/license`);
+  }
+
+  saveLicense(payload: DriverLicense): Observable<DriverLicense> {
+    return this.http.put<DriverLicense>(`${this.base}/users/me/license`, payload);
+  }
+
+  deleteLicense(): Observable<void> {
+    return this.http.delete<void>(`${this.base}/users/me/license`);
+  }
+
+  getSessions(): Observable<UserSession[]> {
+    return this.http.get<UserSession[]>(`${this.base}/users/me/sessions`);
+  }
+
+  revokeSession(id: number): Observable<void> {
+    return this.http.delete<void>(`${this.base}/users/me/sessions/${id}`);
+  }
+
+  revokeOtherSessions(currentRefreshToken: string): Observable<void> {
+    return this.http.post<void>(`${this.base}/users/me/sessions/revoke-others`, { currentRefreshToken });
+  }
+
+  getNotificationPreferences(): Observable<NotificationPreferences> {
+    return this.http.get<NotificationPreferences>(`${this.base}/users/me/notification-preferences`);
+  }
+
+  saveNotificationPreferences(payload: NotificationPreferences): Observable<NotificationPreferences> {
+    return this.http.put<NotificationPreferences>(`${this.base}/users/me/notification-preferences`, payload);
   }
 
   getStats(): Observable<UserStats> {

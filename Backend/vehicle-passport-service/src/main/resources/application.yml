@@ -33,6 +33,8 @@ mecanico:
   scheduler:
     enabled: ${SCHEDULER_ENABLED:true}
     document-scan-cron: ${DOCUMENT_SCAN_CRON:0 0 8 * * *}
+  integrations:
+    user-service-url: ${USER_SERVICE_URL:http://localhost:8083}
   seed:
     enabled: ${SEED_DEMO_DATA:true}
 

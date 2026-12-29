@@ -23,7 +23,10 @@ public final class UserDtos {
             java.time.LocalDate dateOfBirth,
             boolean emailVerified,
             LocalDateTime lastLoginAt,
-            LocalDateTime createdAt
+            LocalDateTime createdAt,
+            String emergencyContactName,
+            String emergencyContactPhone,
+            String bloodType
     ) {
     }
 
@@ -31,10 +34,13 @@ public final class UserDtos {
             @jakarta.validation.constraints.NotBlank @jakarta.validation.constraints.Size(max = 80) String firstName,
             @jakarta.validation.constraints.NotBlank @jakarta.validation.constraints.Size(max = 80) String lastName,
             @jakarta.validation.constraints.Size(max = 30) String phone,
-            @jakarta.validation.constraints.Size(max = 500) String avatarUrl,
+            @jakarta.validation.constraints.Size(max = 2000000) String avatarUrl,
             @jakarta.validation.constraints.Size(max = 150) String companyName,
             @jakarta.validation.constraints.Size(max = 1000) String bio,
-            java.time.LocalDate dateOfBirth
+            java.time.LocalDate dateOfBirth,
+            @jakarta.validation.constraints.Size(max = 120) String emergencyContactName,
+            @jakarta.validation.constraints.Size(max = 30) String emergencyContactPhone,
+            @jakarta.validation.constraints.Pattern(regexp = "|A[+-]?|B[+-]?|AB[+-]?|O[+-]?", message = "Invalid blood type") String bloodType
     ) {
     }
 
@@ -93,6 +99,27 @@ public final class UserDtos {
             String status
     ) {
     }
+
+    public record SessionResponse(Long id, String browser, String operatingSystem, String ipAddress,
+                                  String approximateCity, LocalDateTime createdAt, LocalDateTime lastActiveAt,
+                                  boolean current) {}
+
+    public record SessionActionRequest(@jakarta.validation.constraints.NotBlank String currentRefreshToken) {}
+
+    public record NotificationPreferenceRequest(java.time.LocalTime quietStart, java.time.LocalTime quietEnd,
+                                                com.mecanico.users.entity.NotificationFrequency frequency,
+                                                boolean documentsExpiring, boolean maintenanceReminders,
+                                                boolean licenseExpiring, boolean securityLogins) {}
+
+    public record NotificationPreferenceResponse(java.time.LocalTime quietStart, java.time.LocalTime quietEnd,
+                                                 com.mecanico.users.entity.NotificationFrequency frequency,
+                                                 boolean documentsExpiring, boolean maintenanceReminders,
+                                                 boolean licenseExpiring, boolean securityLogins) {}
+
+    public record AuditEventResponse(Long id, Long userId, String eventType, String message,
+                                     String ipAddress, java.time.LocalDateTime createdAt) {}
+
+    public record ImpersonationResponse(String accessToken, long expiresIn, UserResponse user, String warning) {}
 
     public record PageResponse<T>(
             List<T> content,

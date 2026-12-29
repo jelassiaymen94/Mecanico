@@ -1,0 +1,3 @@
+package com.mecanico.vehiclepassport.entity;
+import jakarta.persistence.*; import lombok.Getter; import lombok.NoArgsConstructor; import lombok.Setter; import java.time.LocalDate;
+@Entity @Table(name="vehicle_assignment") @Getter @Setter @NoArgsConstructor public class VehicleAssignment { @Id @GeneratedValue(strategy=GenerationType.IDENTITY) private Long id; @Column(name="vehicle_id",nullable=false) private Long vehicleId; @Column(name="driver_id",nullable=false) private Long driverId; @Column(name="fleet_manager_id",nullable=false) private Long fleetManagerId; @Column(name="start_date",nullable=false) private LocalDate startDate; private LocalDate endDate; private Integer startingMileage; private Integer endingMileage; }

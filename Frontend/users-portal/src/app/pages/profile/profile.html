@@ -1,3 +1,5 @@
+<div class="mx-tools" data-mx="true"></div>
+<aside class="mx-editorial"><img src="experience/hero-mecanico.webp" alt="" loading="lazy"/><div><small>Mecanico / Signature</small><strong>Your account</strong><button type="button" data-mx-preview="experience/hero-mecanico.webp" data-mx-title="Your account">View photograph</button></div></aside>
 <div class="page-header">
   <div>
     <span class="eyebrow">Account</span>
@@ -51,7 +53,8 @@
             </div>
             <div class="col-sm-6">
               <label class="form-label" for="phone">Phone</label>
-              <input id="phone" class="form-control" formControlName="phone" placeholder="+216 ..." />
+              <input id="phone" class="form-control" formControlName="phone" placeholder="+216 ..." autocomplete="tel" />
+              <div class="form-text">Tunisia country prefix: +216</div>
             </div>
             <div class="col-sm-6">
               <label class="form-label" for="dateOfBirth">Date of birth</label>
@@ -62,8 +65,16 @@
               <input id="companyName" class="form-control" formControlName="companyName" />
             </div>
             <div class="col-sm-6">
-              <label class="form-label" for="avatarUrl">Avatar URL</label>
-              <input id="avatarUrl" class="form-control" formControlName="avatarUrl" placeholder="https://..." />
+              <label class="form-label" for="avatarUrl">Avatar URL <span class="text-muted-app small fw-normal">(optional)</span></label>
+              <input
+                id="avatarUrl"
+                class="form-control"
+                formControlName="avatarUrl"
+                placeholder="https://..."
+              />
+              <div class="form-text small mt-1">Leave empty to use a generated DiceBear avatar.</div>
+              <label class="btn btn-soft btn-sm mt-2" for="avatarUpload"><i class="bi bi-camera me-1"></i> Upload &amp; crop photo</label>
+              <input id="avatarUpload" type="file" class="d-none" accept="image/*" (change)="onAvatarSelected($event)" />
             </div>
             <div class="col-12">
               <label class="form-label" for="bio">Bio</label>
@@ -71,6 +82,21 @@
               <div class="text-muted-app small mt-1 text-end">
                 {{ profileForm.controls.bio.value.length }} / 1000
               </div>
+            </div>
+            <div class="col-sm-6">
+              <label class="form-label" for="emergencyContactName">Emergency contact</label>
+              <input id="emergencyContactName" class="form-control" formControlName="emergencyContactName" placeholder="Name" />
+            </div>
+            <div class="col-sm-6">
+              <label class="form-label" for="emergencyContactPhone">Emergency phone</label>
+              <input id="emergencyContactPhone" class="form-control" formControlName="emergencyContactPhone" placeholder="+216 ..." autocomplete="tel" />
+            </div>
+            <div class="col-sm-6">
+              <label class="form-label" for="bloodType">Blood type <span class="text-muted-app">(optional)</span></label>
+              <select id="bloodType" class="form-select" formControlName="bloodType">
+                <option value="">Not specified</option>
+                @for (type of ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-']; track type) { <option [value]="type">{{ type }}</option> }
+              </select>
             </div>
           </div>
 
@@ -89,14 +115,84 @@
     <div class="surface mt-3">
       <div class="surface-header">
         <div>
+          <div class="section-title">Permis de conduire</div>
+          <div class="text-muted-app small">License details and renewal dates.</div>
+        </div>
+      </div>
+      <div class="surface-body">
+        <form [formGroup]="licenseForm" (ngSubmit)="saveLicense()" novalidate>
+          <div class="row g-3">
+            <div class="col-sm-6"><label class="form-label" for="licenseNumber">License number</label><input id="licenseNumber" class="form-control" formControlName="licenseNumber" /></div>
+            <div class="col-sm-6"><label class="form-label" for="licenseCategories">Category</label><select id="licenseCategories" class="form-select" formControlName="categories"><option value="A">A</option><option value="B">B</option><option value="C">C</option><option value="D">D</option></select></div>
+            <div class="col-sm-6"><label class="form-label" for="licenseIssueDate">Issue date</label><input id="licenseIssueDate" type="date" class="form-control" formControlName="issueDate" /></div>
+            <div class="col-sm-6"><label class="form-label" for="licenseExpiryDate">Expiry date</label><input id="licenseExpiryDate" type="date" class="form-control" formControlName="expiryDate" /></div>
+          </div>
+          <div class="d-flex justify-content-end mt-3"><button type="submit" class="btn btn-brand btn-sm" [disabled]="licenseSaving()">Save license</button></div>
+        </form>
+      </div>
+    </div>
+
+    <div class="surface mt-3">
+      <div class="surface-header">
+        <div>
           <div class="section-title">Password &amp; security</div>
-          <div class="text-muted-app small">Use at least 8 characters. The change is effective immediately.</div>
+          <div class="text-muted-app small">
+            Use at least 8 characters. Passwords are checked against known breach databases (Have I Been Pwned).
+            The change is effective immediately.
+          </div>
         </div>
       </div>
       <div class="surface-body">
         @if (passwordError()) {
           <div class="alert alert-danger py-2 px-3 small" role="alert">{{ passwordError() }}</div>
         }
+        @if (passwordPwned()) {
+          <div class="alert alert-danger py-2 px-3 small" role="alert">
+            <i class="bi bi-shield-exclamation me-1"></i>
+            This password has appeared in a known data breach. Please choose a different password.
+          </div>
+        }
+        @if (passkeyAvailable()) {
+          <div class="border-top mt-4 pt-3 d-flex flex-wrap align-items-center gap-2">
+            <div class="me-auto">
+              <strong class="d-block small">Passkeys</strong>
+              <span class="text-muted-app small">Use Face ID, Touch ID, Windows Hello or a security key.</span>
+              @if (passkeyMessage()) {
+                <span class="d-block small mt-1" [class.text-danger]="passkeyMessage().includes('failed')" [class.text-success]="!passkeyMessage().includes('failed')">{{ passkeyMessage() }}</span>
+              }
+            </div>
+            <button type="button" class="btn btn-soft btn-sm" [disabled]="passkeyLoading()" (click)="registerPasskey()">
+              @if (passkeyLoading()) { <span class="spinner-border spinner-border-sm me-1"></span> }
+              <i class="bi bi-key me-1"></i> Register passkey
+            </button>
+          </div>
+        }
+        <div class="border-top mt-4 pt-3">
+          <div class="d-flex align-items-center mb-2">
+            <div><strong class="d-block small">Active sessions</strong><span class="text-muted-app small">Devices currently signed in to your account.</span></div>
+            <button type="button" class="btn btn-outline-danger btn-sm ms-auto" (click)="revokeOtherSessions()">Disconnect other devices</button>
+          </div>
+          <div class="d-grid gap-2">
+            @for (session of sessions(); track session.id) {
+              <div class="border rounded-3 p-2 d-flex align-items-center gap-2 small">
+                <i class="bi bi-laptop fs-5 text-muted-app"></i>
+                <div class="flex-grow-1"><strong>{{ session.browser }}</strong> · {{ session.operatingSystem }}<div class="text-muted-app">{{ session.ipAddress || 'IP unavailable' }} · {{ session.approximateCity || 'Location unavailable' }}</div></div>
+                <button type="button" class="btn btn-link btn-sm text-danger" (click)="revokeSession(session)">Disconnect</button>
+              </div>
+            } @empty { <div class="text-muted-app small">No active sessions found.</div> }
+          </div>
+        </div>
+        <div class="border-top mt-4 pt-3">
+          <div class="d-flex align-items-center mb-2"><div><strong class="d-block small">Notification preferences</strong><span class="text-muted-app small">Quiet hours and alert categories.</span></div><button type="button" class="btn btn-soft btn-sm ms-auto" [disabled]="notificationSaving()" (click)="saveNotificationPreferences()">Save</button></div>
+          <div class="row g-2 small">
+            <div class="col-sm-6"><label class="form-label" for="quietStart">Quiet from</label><input id="quietStart" type="time" class="form-control form-control-sm" [value]="notificationPreferences().quietStart" (change)="updateNotificationPreference('quietStart', $event)" /></div>
+            <div class="col-sm-6"><label class="form-label" for="quietEnd">Quiet until</label><input id="quietEnd" type="time" class="form-control form-control-sm" [value]="notificationPreferences().quietEnd" (change)="updateNotificationPreference('quietEnd', $event)" /></div>
+            <div class="col-12"><label class="form-label" for="frequency">Alert frequency</label><select id="frequency" class="form-select form-select-sm" [value]="notificationPreferences().frequency" (change)="setNotificationFrequency($event)"><option value="IMMEDIATE">Immediate</option><option value="DAILY_DIGEST">Daily digest at 08:00</option><option value="WEEKLY_SUMMARY">Weekly summary</option></select></div>
+            @for (item of notificationTypes; track item.key) {
+              <div class="col-sm-6"><label class="form-check"><input class="form-check-input" type="checkbox" [checked]="notificationPreferences()[item.key]" (change)="updateNotificationPreference(item.key, $event)" /><span class="form-check-label">{{ item.label }}</span></label></div>
+            }
+          </div>
+        </div>
         <form [formGroup]="passwordForm" (ngSubmit)="changePassword()" novalidate>
           <div class="row g-3">
             <div class="col-12">
@@ -117,9 +213,15 @@
                 class="form-control"
                 formControlName="newPassword"
                 autocomplete="new-password"
+                (blur)="checkPasswordBreach()"
               />
               @if (passwordForm.controls.newPassword.touched && passwordForm.controls.newPassword.invalid) {
                 <div class="text-danger small mt-1">Use at least 8 characters.</div>
+              }
+              @if (checkingPassword()) {
+                <div class="text-muted-app small mt-1">Checking breach database…</div>
+              } @else if (passwordPwned()) {
+                <div class="text-danger small mt-1">Breached password — choose another.</div>
               }
             </div>
             <div class="col-sm-6">
@@ -137,7 +239,7 @@
             </div>
           </div>
           <div class="d-flex justify-content-end mt-4">
-            <button type="submit" class="btn btn-soft" [disabled]="savingPassword()">
+            <button type="submit" class="btn btn-soft" [disabled]="savingPassword() || passwordPwned()">
               @if (savingPassword()) {
                 <span class="spinner-border spinner-border-sm me-2"></span>
               }
@@ -152,13 +254,21 @@
   <div class="col-lg-4">
     <div class="surface">
       <div class="surface-body text-center">
-        <span class="avatar avatar-lg mb-3">
-          @if (profileForm.controls.avatarUrl.value) {
-            <img [src]="profileForm.controls.avatarUrl.value" alt="Avatar preview" />
-          } @else {
-            {{ (profileForm.controls.firstName.value.charAt(0) || 'M') + (profileForm.controls.lastName.value.charAt(0) || 'C') }}
+        <span class="avatar avatar-lg mb-3 position-relative">
+          <img
+            [src]="avatarSrc()"
+            [alt]="user()?.fullName"
+            (error)="onAvatarError()"
+          />
+          @if (avatarFallback()) {
+            <span class="dicebear-fallback">
+              {{ initials() }}
+            </span>
           }
         </span>
+        <div class="form-text small text-muted-app mt-2">
+          Generated avatar (DiceBear) — change or remove the Avatar URL above to use your own image.
+        </div>
         <h3 class="mb-1" style="font-size: 1.1rem">
           {{ profileForm.controls.firstName.value || 'Mecanico' }}
           {{ profileForm.controls.lastName.value }}

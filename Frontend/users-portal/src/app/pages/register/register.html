@@ -45,6 +45,12 @@
           <i class="bi bi-exclamation-circle me-1"></i>{{ error() }}
         </div>
       }
+      @if (passwordPwned()) {
+        <div class="alert alert-danger py-2 px-3 small" role="alert">
+          <i class="bi bi-shield-exclamation me-1"></i>
+          This password has appeared in a known data breach. Please choose a different password.
+        </div>
+      }
 
       <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
         <div class="row g-3">
@@ -103,9 +109,15 @@
               class="form-control"
               formControlName="password"
               autocomplete="new-password"
+              (blur)="checkPasswordBreach()"
             />
             @if (form.controls.password.touched && form.controls.password.invalid) {
               <div class="text-danger small mt-1">Use at least 8 characters.</div>
+            }
+            @if (checkingPassword()) {
+              <div class="text-muted-app small mt-1">Checking breach database…</div>
+            } @else if (passwordPwned()) {
+              <div class="text-danger small mt-1">Breached password — choose another.</div>
             }
           </div>
           <div class="col-sm-6">
@@ -136,7 +148,7 @@
           </div>
         </div>
 
-        <button type="submit" class="btn btn-brand w-100 mt-3" [disabled]="loading()">
+        <button type="submit" class="btn btn-brand w-100 mt-3" [disabled]="loading() || passwordPwned()">
           @if (loading()) {
             <span class="spinner-border spinner-border-sm me-2"></span>
           }

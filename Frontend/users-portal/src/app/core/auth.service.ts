@@ -31,6 +31,10 @@ export class AuthService {
   readonly isAdmin = computed(() => this._user()?.role === 'ADMIN');
   readonly initials = computed(() => initialsOf(this._user()));
 
+  currentRefreshToken(): string | null {
+    return this.stored?.refreshToken ?? null;
+  }
+
   constructor() {
     if (this.stored && this.stored.expiresAt > 0 && this.stored.expiresAt <= Date.now()) {
       this.clearSession();
@@ -41,6 +45,14 @@ export class AuthService {
     return this.http
       .post<AuthResponse>(`${environment.apiBaseUrl}/auth/login`, { email, password })
       .pipe(tap((response) => this.persist(response)));
+  }
+
+  /**
+   * Establish a session from an already-issued AuthResponse (e.g. after a successful
+   * WebAuthn / passkey authentication), without re-sending credentials.
+   */
+  establishSession(response: AuthResponse): void {
+    this.persist(response);
   }
 
   register(payload: {

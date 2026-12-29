@@ -24,12 +24,18 @@ CREATE TABLE IF NOT EXISTS app_user (
   phone           VARCHAR(30)  NULL,
   role            ENUM('DRIVER','PROVIDER','FLEET_MANAGER','ADMIN') NOT NULL DEFAULT 'DRIVER',
   status          ENUM('PENDING','ACTIVE','SUSPENDED','DISABLED')   NOT NULL DEFAULT 'ACTIVE',
-  avatar_url      VARCHAR(500) NULL,
+  avatar_url      LONGTEXT NULL,
   company_name    VARCHAR(150) NULL,
   bio             VARCHAR(1000) NULL,
   date_of_birth   DATE         NULL,
   email_verified  BOOLEAN      NOT NULL DEFAULT FALSE,
+  phone_verified_at DATETIME NULL,
   last_login_at   DATETIME     NULL,
+  emergency_contact_name  VARCHAR(120) NULL,
+  emergency_contact_phone VARCHAR(30) NULL,
+  blood_type              VARCHAR(3) NULL,
+  failed_login_attempts   INT NOT NULL DEFAULT 0,
+  locked_until            DATETIME NULL,
   created_at      DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at      DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (id),
@@ -57,6 +63,7 @@ CREATE TABLE IF NOT EXISTS user_address (
   latitude      DECIMAL(10,7) NULL,
   longitude     DECIMAL(10,7) NULL,
   is_default    BOOLEAN      NOT NULL DEFAULT FALSE,
+  access_notes  VARCHAR(500) NULL,
   created_at    DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at    DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (id),
@@ -67,7 +74,51 @@ CREATE TABLE IF NOT EXISTS user_address (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ------------------------------------------------------------
--- 3. refresh_token (JWT refresh tokens, rotated on each use)
+-- 3. driver_license (one optional license vault per user)
+-- ------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS driver_license (
+  id BIGINT NOT NULL AUTO_INCREMENT,
+  user_id BIGINT NOT NULL,
+  license_number VARCHAR(80) NOT NULL,
+  categories VARCHAR(20) NOT NULL,
+  issue_date DATE NOT NULL,
+  expiry_date DATE NOT NULL,
+  notification_30_sent BOOLEAN NOT NULL DEFAULT FALSE,
+  notification_7_sent BOOLEAN NOT NULL DEFAULT FALSE,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (id), UNIQUE KEY uk_driver_license_user (user_id),
+  KEY idx_driver_license_expiry (expiry_date),
+  CONSTRAINT fk_driver_license_user FOREIGN KEY (user_id) REFERENCES app_user (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS notification_preference (
+  id BIGINT NOT NULL AUTO_INCREMENT, user_id BIGINT NOT NULL,
+  quiet_start TIME NOT NULL DEFAULT '22:00:00', quiet_end TIME NOT NULL DEFAULT '07:00:00',
+  frequency ENUM('IMMEDIATE','DAILY_DIGEST','WEEKLY_SUMMARY') NOT NULL DEFAULT 'IMMEDIATE',
+  documents_expiring BOOLEAN NOT NULL DEFAULT TRUE, maintenance_reminders BOOLEAN NOT NULL DEFAULT TRUE,
+  license_expiring BOOLEAN NOT NULL DEFAULT TRUE, security_logins BOOLEAN NOT NULL DEFAULT TRUE,
+  PRIMARY KEY (id), UNIQUE KEY uk_notification_preference_user (user_id),
+  CONSTRAINT fk_notification_preference_user FOREIGN KEY (user_id) REFERENCES app_user (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS user_audit_log (
+  id BIGINT NOT NULL AUTO_INCREMENT, user_id BIGINT NULL, event_type VARCHAR(60) NOT NULL,
+  message VARCHAR(500) NOT NULL, ip_address VARCHAR(64) NULL, user_agent VARCHAR(255) NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY (id),
+  KEY idx_audit_user_created (user_id, created_at),
+  CONSTRAINT fk_audit_user FOREIGN KEY (user_id) REFERENCES app_user (id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS two_factor_auth (
+  id BIGINT NOT NULL AUTO_INCREMENT, user_id BIGINT NOT NULL, secret VARCHAR(64) NOT NULL,
+  enabled BOOLEAN NOT NULL DEFAULT FALSE, recovery_hashes TEXT NULL, created_at DATETIME NOT NULL,
+  PRIMARY KEY (id), UNIQUE KEY uk_two_factor_user (user_id),
+  CONSTRAINT fk_two_factor_user FOREIGN KEY (user_id) REFERENCES app_user (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ------------------------------------------------------------
+-- 4. refresh_token (JWT refresh tokens, rotated on each use)
 -- ------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS refresh_token (
   id          BIGINT       NOT NULL AUTO_INCREMENT,

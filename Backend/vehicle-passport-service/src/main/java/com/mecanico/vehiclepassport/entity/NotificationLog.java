@@ -35,6 +35,9 @@ public class NotificationLog {
     @Column(name = "reminder_id")
     private Long reminderId;
 
+    @Column(name = "user_id")
+    private Long userId;
+
     @Enumerated(EnumType.STRING)
     @Column(name = "event_type", nullable = false, length = 30)
     private NotificationEventType eventType;

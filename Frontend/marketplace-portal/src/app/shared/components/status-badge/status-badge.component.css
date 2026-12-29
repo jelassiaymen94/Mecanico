@@ -38,3 +38,7 @@
   color: #334155;
   background: #e2e8f0;
 }
+
+/* Studio component finish */
+
+.status-badge { border-radius: 999px; }

@@ -464,3 +464,6 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* Studio component finish */
+.cat-pill,.q-chip,.view-switch { border-radius: 12px; }

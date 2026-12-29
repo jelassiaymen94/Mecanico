@@ -7,12 +7,18 @@ import com.mecanico.users.entity.User;
 import com.mecanico.users.entity.UserAddress;
 import com.mecanico.users.entity.UserRole;
 import com.mecanico.users.entity.UserStatus;
+import com.mecanico.users.entity.DriverLicense;
 import com.mecanico.users.exception.ApiException;
 import com.mecanico.users.repository.RefreshTokenRepository;
 import com.mecanico.users.repository.UserAddressRepository;
 import com.mecanico.users.repository.UserRepository;
+import com.mecanico.users.repository.DriverLicenseRepository;
+import com.mecanico.users.repository.NotificationPreferenceRepository;
+import com.mecanico.users.entity.NotificationPreference;
 import com.mecanico.users.security.AuthUser;
 import com.mecanico.users.security.CurrentUser;
+import com.mecanico.users.security.JwtService;
+import com.mecanico.users.service.PwnedPasswordsService;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -36,19 +42,34 @@ public class UserService {
     private final PasswordEncoder passwordEncoder;
     private final CurrentUser currentUser;
     private final UserMapper mapper;
+    private final PwnedPasswordsService pwnedPasswords;
+    private final DriverLicenseRepository licenses;
+    private final NotificationPreferenceRepository notificationPreferences;
+    private final AuditService audit;
+    private final JwtService jwtService;
 
     public UserService(UserRepository users,
                        UserAddressRepository addresses,
                        RefreshTokenRepository refreshTokens,
                        PasswordEncoder passwordEncoder,
                        CurrentUser currentUser,
-                       UserMapper mapper) {
+                       UserMapper mapper,
+                       PwnedPasswordsService pwnedPasswords,
+                       DriverLicenseRepository licenses,
+                       NotificationPreferenceRepository notificationPreferences,
+                       AuditService audit,
+                       JwtService jwtService) {
         this.users = users;
         this.addresses = addresses;
         this.refreshTokens = refreshTokens;
         this.passwordEncoder = passwordEncoder;
         this.currentUser = currentUser;
         this.mapper = mapper;
+        this.pwnedPasswords = pwnedPasswords;
+        this.licenses = licenses;
+        this.notificationPreferences = notificationPreferences;
+        this.audit = audit;
+        this.jwtService = jwtService;
     }
 
     // ---------------------------------------------------------------- profile
@@ -75,6 +96,9 @@ public class UserService {
         user.setCompanyName(trimToNull(request.companyName()));
         user.setBio(trimToNull(request.bio()));
         user.setDateOfBirth(request.dateOfBirth());
+        user.setEmergencyContactName(trimToNull(request.emergencyContactName()));
+        user.setEmergencyContactPhone(trimToNull(request.emergencyContactPhone()));
+        user.setBloodType(trimToNull(request.bloodType()));
         return mapper.toUserResponse(users.save(user));
     }
 
@@ -85,9 +109,14 @@ public class UserService {
             throw ApiException.badRequest("Current password is incorrect");
         }
         validatePassword(request.newPassword());
+        if (pwnedPasswords.isPwned(request.newPassword())) {
+            throw ApiException.badRequest(
+                    "This password has appeared in a known data breach. Please choose a different password.");
+        }
         user.setPasswordHash(passwordEncoder.encode(request.newPassword()));
         users.save(user);
         refreshTokens.deleteByUserId(user.getId());
+        audit.record(user.getId(), "PASSWORD_CHANGED", "Password changed", null, null);
     }
 
     // ---------------------------------------------------------------- addresses
@@ -152,6 +181,8 @@ public class UserService {
                 .orElseThrow(() -> ApiException.notFound("Address not found"));
     }
 
+    public Long currentUserId() { return currentUser.id(); }
+
     private void clearDefaults(Long userId) {
         List<UserAddress> current = addresses.findByUserIdOrderByDefaultAddressDescCreatedAtAsc(userId);
         current.stream().filter(UserAddress::isDefaultAddress).forEach(a -> a.setDefaultAddress(false));
@@ -170,6 +201,106 @@ public class UserService {
                 ? "Tunisia" : request.country().trim());
         address.setLatitude(request.latitude());
         address.setLongitude(request.longitude());
+        address.setAccessNotes(trimToNull(request.accessNotes()));
+    }
+
+    @Transactional(readOnly = true)
+    public AddressDtos.DriverLicenseResponse myLicense() {
+        return licenses.findByUserId(currentUser.id()).map(this::licenseResponse).orElse(null);
+    }
+
+    @Transactional
+    public AddressDtos.DriverLicenseResponse saveLicense(AddressDtos.DriverLicenseRequest request) {
+        if (request.expiryDate().isBefore(request.issueDate())) {
+            throw ApiException.badRequest("License expiry date cannot be before issue date");
+        }
+        DriverLicense license = licenses.findByUserId(currentUser.id()).orElseGet(DriverLicense::new);
+        if (license.getUser() == null) license.setUser(requireUser(currentUser.id()));
+        license.setLicenseNumber(request.licenseNumber().trim());
+        license.setCategories(request.categories().trim().toUpperCase());
+        license.setIssueDate(request.issueDate());
+        license.setExpiryDate(request.expiryDate());
+        license.setNotification30Sent(false);
+        license.setNotification7Sent(false);
+        return licenseResponse(licenses.save(license));
+    }
+
+    @Transactional
+    public void deleteLicense() { licenses.findByUserId(currentUser.id()).ifPresent(licenses::delete); }
+
+    @Transactional(readOnly = true)
+    public List<UserDtos.SessionResponse> sessions() {
+        return refreshTokens.findAllByUserIdAndRevokedFalseAndExpiresAtAfterOrderByCreatedAtDesc(currentUser.id(), java.time.LocalDateTime.now())
+                .stream().map(token -> new UserDtos.SessionResponse(token.getId(), browser(token.getUserAgent()),
+                        operatingSystem(token.getUserAgent()), token.getIpAddress(), "Unknown",
+                        token.getCreatedAt(), token.getCreatedAt(), false)).toList();
+    }
+
+    @Transactional
+    public void revokeSession(Long id) {
+        refreshTokens.findByIdAndUserId(id, currentUser.id()).ifPresent(token -> { token.setRevoked(true); refreshTokens.save(token); });
+    }
+
+    @Transactional
+    public void revokeOtherSessions(String currentRefreshToken) {
+        refreshTokens.findAllByUserIdAndRevokedFalseAndExpiresAtAfterOrderByCreatedAtDesc(currentUser.id(), java.time.LocalDateTime.now())
+                .stream().filter(token -> !token.getToken().equals(currentRefreshToken)).forEach(token -> token.setRevoked(true));
+    }
+
+    private String browser(String agent) {
+        if (agent == null) return "Unknown browser";
+        if (agent.contains("Edg/")) return "Microsoft Edge";
+        if (agent.contains("Chrome/")) return "Google Chrome";
+        if (agent.contains("Firefox/")) return "Mozilla Firefox";
+        if (agent.contains("Safari/")) return "Safari";
+        return "Browser";
+    }
+
+    private String operatingSystem(String agent) {
+        if (agent == null) return "Unknown OS";
+        if (agent.contains("Windows")) return "Windows";
+        if (agent.contains("Mac OS")) return "macOS";
+        if (agent.contains("Android")) return "Android";
+        if (agent.contains("iPhone") || agent.contains("iPad")) return "iOS";
+        if (agent.contains("Linux")) return "Linux";
+        return "Unknown OS";
+    }
+
+    private AddressDtos.DriverLicenseResponse licenseResponse(DriverLicense l) {
+        return new AddressDtos.DriverLicenseResponse(l.getId(), l.getLicenseNumber(), l.getCategories(),
+                l.getIssueDate(), l.getExpiryDate(), l.isNotification30Sent(), l.isNotification7Sent());
+    }
+
+    @Transactional(readOnly = true)
+    public List<AddressDtos.ExpiringDriverLicense> expiringLicenses(LocalDate from, LocalDate to) {
+        return licenses.findAllByExpiryDateBetween(from, to).stream().map(l ->
+                new AddressDtos.ExpiringDriverLicense(l.getUser().getId(), l.getLicenseNumber(), l.getCategories(),
+                        l.getExpiryDate(), l.isNotification30Sent(), l.isNotification7Sent())).toList();
+    }
+
+    @Transactional(readOnly = true)
+    public UserDtos.NotificationPreferenceResponse notificationPreferences() {
+        return notificationPreferenceResponse(notificationPreferences.findByUserId(currentUser.id()).orElseGet(() -> {
+            NotificationPreference p = new NotificationPreference(); p.setUser(requireUser(currentUser.id())); return p;
+        }));
+    }
+
+    @Transactional
+    public UserDtos.NotificationPreferenceResponse saveNotificationPreferences(UserDtos.NotificationPreferenceRequest request) {
+        if (request.quietStart() == null || request.quietEnd() == null || request.frequency() == null) {
+            throw ApiException.badRequest("Quiet hours and alert frequency are required");
+        }
+        NotificationPreference p = notificationPreferences.findByUserId(currentUser.id()).orElseGet(NotificationPreference::new);
+        if (p.getUser() == null) p.setUser(requireUser(currentUser.id()));
+        p.setQuietStart(request.quietStart()); p.setQuietEnd(request.quietEnd()); p.setFrequency(request.frequency());
+        p.setDocumentsExpiring(request.documentsExpiring()); p.setMaintenanceReminders(request.maintenanceReminders());
+        p.setLicenseExpiring(request.licenseExpiring()); p.setSecurityLogins(request.securityLogins());
+        return notificationPreferenceResponse(notificationPreferences.save(p));
+    }
+
+    private UserDtos.NotificationPreferenceResponse notificationPreferenceResponse(NotificationPreference p) {
+        return new UserDtos.NotificationPreferenceResponse(p.getQuietStart(), p.getQuietEnd(), p.getFrequency(),
+                p.isDocumentsExpiring(), p.isMaintenanceReminders(), p.isLicenseExpiring(), p.isSecurityLogins());
     }
 
     // ---------------------------------------------------------------- administration
@@ -203,6 +334,14 @@ public class UserService {
     @Transactional(readOnly = true)
     public UserDtos.UserResponse adminGet(Long id) {
         return mapper.toUserResponse(requireUser(id));
+    }
+
+    @Transactional
+    public UserDtos.ImpersonationResponse impersonate(Long id) {
+        if (!currentUser.isAdmin()) throw ApiException.forbidden("Administrator access required");
+        User target = requireUser(id);
+        audit.record(target.getId(), "IMPERSONATION_STARTED", "Administrator " + currentUser.id() + " impersonated this account", null, null);
+        return new UserDtos.ImpersonationResponse(jwtService.generateAccessToken(target), jwtService.getAccessTokenSeconds(), mapper.toUserResponse(target), "IMPERSONATION: administrator session");
     }
 
     @Transactional
@@ -301,6 +440,30 @@ public class UserService {
         user.setStatus(UserStatus.DISABLED);
         refreshTokens.deleteByUserId(id);
         users.save(user);
+    }
+
+    @Transactional(readOnly = true)
+    public Map<String, Object> exportMyData() {
+        User user = requireUser(currentUser.id());
+        Map<String, Object> data = new LinkedHashMap<>();
+        data.put("profile", mapper.toUserResponse(user));
+        data.put("addresses", myAddresses());
+        data.put("driverLicense", myLicense());
+        data.put("notificationPreferences", notificationPreferences());
+        return data;
+    }
+
+    @Transactional
+    public void deleteMyAccount() {
+        User user = requireUser(currentUser.id());
+        user.setFirstName("Deleted"); user.setLastName("User");
+        user.setEmail("deleted+" + user.getId() + "@invalid.mecanico.tn");
+        user.setPhone(null); user.setCompanyName(null); user.setBio(null); user.setAvatarUrl(null);
+        user.setStatus(UserStatus.DISABLED); user.setEmailVerified(false);
+        refreshTokens.deleteByUserId(user.getId()); addresses.deleteAll(addresses.findByUserIdOrderByDefaultAddressDescCreatedAtAsc(user.getId()));
+        licenses.findByUserId(user.getId()).ifPresent(licenses::delete);
+        users.save(user);
+        audit.record(user.getId(), "ACCOUNT_DELETED", "Account anonymized and tokens revoked", null, null);
     }
 
     @Transactional(readOnly = true)

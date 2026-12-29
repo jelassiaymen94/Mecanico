@@ -35,6 +35,13 @@ mecanico:
     allowed-origins: ${CORS_ORIGINS:http://localhost:4200,http://localhost:4201,http://localhost:4202,http://127.0.0.1:4200,http://127.0.0.1:4201,http://127.0.0.1:4202}
   seed:
     enabled: ${SEED_DEMO_DATA:true}
+  pwned:
+    enabled: ${PWNED_ENABLED:true}
+    api-base-url: ${PWNED_API_BASE_URL:https://api.pwnedpasswords.com/range/}
+  webauthn:
+    rp-id: ${WEBAUTHN_RP_ID:localhost}
+    rp-name: ${WEBAUTHN_RP_NAME:Mecanico}
+    origin: ${WEBAUTHN_ORIGIN:http://localhost:4200}
 
 eureka:
   client:

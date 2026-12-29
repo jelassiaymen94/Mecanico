@@ -6,6 +6,9 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import java.time.LocalDate;
+import java.util.List;
+import com.mecanico.users.dto.AddressDtos;
 
 /**
  * Lightweight, read-only endpoint used by the other Mecanico microservices
@@ -30,5 +33,11 @@ public class InternalUserController {
     @GetMapping("/{id}/exists")
     public boolean exists(@PathVariable Long id) {
         return userService.internalExists(id);
+    }
+
+    @GetMapping("/driver-licenses/expiring")
+    public List<AddressDtos.ExpiringDriverLicense> expiringLicenses() {
+        LocalDate today = LocalDate.now();
+        return userService.expiringLicenses(today, today.plusDays(30));
     }
 }

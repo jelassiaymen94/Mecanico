@@ -223,3 +223,6 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* Studio component finish */
+.vehicle-tile { border-radius: 22px; border: 1px solid var(--studio-edge); box-shadow: var(--studio-shadow); background: var(--studio-glass); }

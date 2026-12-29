@@ -20,7 +20,8 @@ public final class AddressDtos {
             @jakarta.validation.constraints.Size(max = 80) String country,
             BigDecimal latitude,
             BigDecimal longitude,
-            boolean defaultAddress
+            boolean defaultAddress,
+            @jakarta.validation.constraints.Size(max = 500) String accessNotes
     ) {
     }
 
@@ -37,7 +38,25 @@ public final class AddressDtos {
             BigDecimal latitude,
             BigDecimal longitude,
             boolean defaultAddress,
-            java.time.LocalDateTime createdAt
+            java.time.LocalDateTime createdAt,
+            String accessNotes
     ) {
     }
+
+    public record DriverLicenseRequest(
+            @jakarta.validation.constraints.NotBlank @jakarta.validation.constraints.Size(max = 80) String licenseNumber,
+            @jakarta.validation.constraints.NotBlank @jakarta.validation.constraints.Pattern(regexp = "[ABCD](?:,[ABCD])*") String categories,
+            @jakarta.validation.constraints.NotNull java.time.LocalDate issueDate,
+            @jakarta.validation.constraints.NotNull java.time.LocalDate expiryDate
+    ) {}
+
+    public record DriverLicenseResponse(
+            Long id, String licenseNumber, String categories,
+            java.time.LocalDate issueDate, java.time.LocalDate expiryDate,
+            boolean notification30Sent, boolean notification7Sent
+    ) {}
+
+    public record ExpiringDriverLicense(Long userId, String licenseNumber, String categories,
+                                        java.time.LocalDate expiryDate, boolean notification30Sent,
+                                        boolean notification7Sent) {}
 }

@@ -392,3 +392,5 @@
 @media (prefers-reduced-motion: reduce) {
   .anim-reveal, .ticker-track, .gauge-fill, .tacho-needle, .radar-pulse { animation: none; }
 }
+
+

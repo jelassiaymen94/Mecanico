@@ -3,6 +3,8 @@ package com.mecanico.users.controller;
 import com.mecanico.users.dto.AddressDtos;
 import com.mecanico.users.dto.UserDtos;
 import com.mecanico.users.service.UserService;
+import com.mecanico.users.service.AuditService;
+import com.mecanico.users.entity.AuditLog;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -23,14 +25,32 @@ import java.util.List;
 public class UserController {
 
     private final UserService userService;
+    private final AuditService audit;
 
-    public UserController(UserService userService) {
+    public UserController(UserService userService, AuditService audit) {
         this.userService = userService;
+        this.audit = audit;
     }
 
     @GetMapping
     public UserDtos.UserResponse me() {
         return userService.me();
+    }
+
+    @GetMapping("/export")
+    public java.util.Map<String,Object> export() { return userService.exportMyData(); }
+
+    @DeleteMapping("/account")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void deleteAccount() { userService.deleteMyAccount(); }
+
+    @GetMapping("/audit")
+    public List<UserDtos.AuditEventResponse> audit() {
+        return audit.mine(userService.currentUserId()).stream().map(this::auditResponse).toList();
+    }
+
+    private UserDtos.AuditEventResponse auditResponse(AuditLog log) {
+        return new UserDtos.AuditEventResponse(log.getId(), log.getUserId(), log.getEventType(), log.getMessage(), log.getIpAddress(), log.getCreatedAt());
     }
 
     @PutMapping
@@ -42,6 +62,41 @@ public class UserController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void changePassword(@Valid @RequestBody UserDtos.ChangePasswordRequest request) {
         userService.changePassword(request);
+    }
+
+    @GetMapping("/license")
+    public AddressDtos.DriverLicenseResponse license() { return userService.myLicense(); }
+
+    @PutMapping("/license")
+    public AddressDtos.DriverLicenseResponse saveLicense(@Valid @RequestBody AddressDtos.DriverLicenseRequest request) {
+        return userService.saveLicense(request);
+    }
+
+    @DeleteMapping("/license")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void deleteLicense() { userService.deleteLicense(); }
+
+    @GetMapping("/sessions")
+    public List<UserDtos.SessionResponse> sessions() {
+        return userService.sessions();
+    }
+
+    @DeleteMapping("/sessions/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void revokeSession(@PathVariable Long id) { userService.revokeSession(id); }
+
+    @PostMapping("/sessions/revoke-others")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void revokeOtherSessions(@Valid @RequestBody UserDtos.SessionActionRequest request) {
+        userService.revokeOtherSessions(request.currentRefreshToken());
+    }
+
+    @GetMapping("/notification-preferences")
+    public UserDtos.NotificationPreferenceResponse notificationPreferences() { return userService.notificationPreferences(); }
+
+    @PutMapping("/notification-preferences")
+    public UserDtos.NotificationPreferenceResponse saveNotificationPreferences(@RequestBody UserDtos.NotificationPreferenceRequest request) {
+        return userService.saveNotificationPreferences(request);
     }
 
     @GetMapping("/addresses")

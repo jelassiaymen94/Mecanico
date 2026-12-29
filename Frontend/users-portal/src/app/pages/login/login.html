@@ -99,6 +99,29 @@
           }
           Sign in
         </button>
+
+        @if (webauthnAvailable()) {
+          <div class="text-center my-3">
+            <span class="text-muted-app small d-block mb-2">Or sign in with a passkey</span>
+            <button
+              type="button"
+              class="btn btn-outline-secondary w-100"
+              [disabled]="webauthnLoading()"
+              (click)="passkeyLogin()"
+            >
+              @if (webauthnLoading()) {
+                <span class="spinner-border spinner-border-sm me-2"></span>
+              }
+              <i class="bi bi-key me-1"></i> Use passkey (FaceID / TouchID / Windows Hello)
+            </button>
+          </div>
+        }
+
+        @if (!webauthnAvailable()) {
+          <div class="text-center text-muted-app small mt-3">
+            <i class="bi bi-info-circle me-1"></i> Passkeys are not available on this device/browser.
+          </div>
+        }
       </form>
 
       <div class="auth-switch">

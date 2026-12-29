@@ -50,6 +50,9 @@ public class AdminUserController {
         return userService.adminGet(id);
     }
 
+    @PostMapping("/{id}/impersonate")
+    public UserDtos.ImpersonationResponse impersonate(@PathVariable Long id) { return userService.impersonate(id); }
+
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public UserDtos.UserResponse create(@Valid @RequestBody UserDtos.AdminCreateUserRequest request) {

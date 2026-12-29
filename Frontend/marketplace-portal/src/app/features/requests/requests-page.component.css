@@ -38,7 +38,7 @@
 .kpi-box {
   background: rgba(255, 255, 255, 0.08);
   border: 1px solid rgba(255, 255, 255, 0.14);
-  border-radius: 10px;
+  border-radius: 20px;
   padding: 0.65rem 0.95rem;
   min-width: 100px;
 }
@@ -234,3 +234,6 @@
   padding: 2.5rem;
   text-align: center;
 }
+
+/* Studio component finish */
+.filter-bar,.req-card,.req-modal { border-radius: 22px; border: 1px solid var(--studio-edge); box-shadow: var(--studio-shadow); background: var(--studio-glass); }

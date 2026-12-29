@@ -659,3 +659,9 @@
     height: 8.5rem;
   }
 }
+
+/* Studio component finish */
+.mini-kpi { border-radius: 22px; border: 1px solid var(--studio-edge); box-shadow: var(--studio-shadow); background: var(--studio-glass); }
+
+.vehicle-hero { border-radius: 26px; box-shadow: var(--studio-shadow); }
+.hero-name { letter-spacing: -.05em; }

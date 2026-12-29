@@ -19,6 +19,8 @@ interface NavItem {
   styleUrl: './shell.scss',
 })
 export class ShellComponent {
+  readonly avatarSeed = (user: { id: number; email: string }): string =>
+    encodeURIComponent(String(user.id ?? user.email));
   readonly auth = inject(AuthService);
   private readonly router = inject(Router);
   readonly mobileOpen = signal(false);
@@ -28,6 +30,13 @@ export class ShellComponent {
   readonly roleLabel = computed(() => {
     const role = this.auth.user()?.role;
     return role ? ROLE_LABELS[role] : '';
+  });
+
+  /** DiceBear-generated avatar (deterministic, no file storage) when no custom avatar URL is set. */
+  readonly dicebearAvatar = computed(() => {
+    const u = this.auth.user();
+    const seed = u ? String(u.id ?? u.email) : 'mecanico';
+    return `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(seed)}&size=96`;
   });
 
   readonly navItems: NavItem[] = [

@@ -206,7 +206,7 @@ app-dispatch-map {
 
 .alert {
   padding: 0.85rem 1rem;
-  border-radius: 10px;
+  border-radius: 20px;
   font-size: 0.85rem;
 }
 
@@ -352,7 +352,7 @@ app-dispatch-map {
   gap: 0.65rem;
   padding: 0.7rem;
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: 20px;
   background: var(--surface-2);
 }
 
@@ -604,3 +604,6 @@ app-dispatch-map {
     flex-direction: column;
   }
 }
+
+/* Studio component finish */
+.map-card,.searching-card { border-radius: 22px; border: 1px solid var(--studio-edge); box-shadow: var(--studio-shadow); background: var(--studio-glass); }

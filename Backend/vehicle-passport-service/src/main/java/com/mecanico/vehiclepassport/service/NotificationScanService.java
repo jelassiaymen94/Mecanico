@@ -15,6 +15,7 @@ import com.mecanico.vehiclepassport.repository.VehicleDocumentRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.web.client.RestClient;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -37,16 +38,19 @@ public class NotificationScanService {
     private final VehicleDocumentRepository documents;
     private final ServiceReminderRepository reminders;
     private final NotificationLogRepository notifications;
+    private final RestClient usersClient;
 
     @Value("${mecanico.scheduler.enabled:true}")
     private boolean schedulerEnabled;
 
     public NotificationScanService(VehicleDocumentRepository documents,
                                    ServiceReminderRepository reminders,
-                                   NotificationLogRepository notifications) {
+                                   NotificationLogRepository notifications,
+                                   @Value("${mecanico.integrations.user-service-url:http://localhost:8083}") String userServiceUrl) {
         this.documents = documents;
         this.reminders = reminders;
         this.notifications = notifications;
+        this.usersClient = RestClient.builder().baseUrl(userServiceUrl).build();
     }
 
     @Scheduled(cron = "${mecanico.scheduler.document-scan-cron:0 0 8 * * *}")
@@ -64,6 +68,7 @@ public class NotificationScanService {
         LocalDate today = LocalDate.now();
         int documentCount = 0;
         int reminderCount = 0;
+        int licenseCount = scanDriverLicenses(today);
 
         List<VehicleDocument> expiringDocuments =
                 documents.findAllByExpiryDateBetweenAndActiveTrue(today, today.plusDays(30));
@@ -103,9 +108,34 @@ public class NotificationScanService {
             reminders.save(reminder);
         }
 
-        log.info("Mecanico scan: {} document(s), {} reminder(s) notified.", documentCount, reminderCount);
-        return new DashboardDtos.ScanResultResponse(documentCount, reminderCount, LocalDateTime.now());
+        log.info("Mecanico scan: {} document(s), {} reminder(s), {} license(s) notified.", documentCount, reminderCount, licenseCount);
+        return new DashboardDtos.ScanResultResponse(documentCount + licenseCount, reminderCount, LocalDateTime.now());
     }
+
+    private int scanDriverLicenses(LocalDate today) {
+        try {
+            ExpiringLicense[] licenses = usersClient.get().uri("/api/internal/users/driver-licenses/expiring")
+                    .retrieve().body(ExpiringLicense[].class);
+            int count = 0;
+            if (licenses == null) return 0;
+            for (ExpiringLicense license : licenses) {
+                long days = ChronoUnit.DAYS.between(today, license.expiryDate());
+                NotificationEventType type = days <= 7 ? NotificationEventType.LICENSE_EXPIRING_7 : NotificationEventType.LICENSE_EXPIRING_30;
+                if (!notifications.existsByUserIdAndEventType(license.userId(), type)) {
+                    NotificationLog entry = new NotificationLog(); entry.setUserId(license.userId()); entry.setEventType(type);
+                    entry.setMessage("Driver license " + license.licenseNumber() + " expires in " + days + " day(s).");
+                    entry.setChannel(NotificationChannel.IN_APP); entry.setStatus(NotificationStatus.SENT); notifications.save(entry); count++;
+                }
+            }
+            return count;
+        } catch (Exception error) {
+            log.warn("Unable to scan driver licenses from Users service: {}", error.getMessage());
+            return 0;
+        }
+    }
+
+    private record ExpiringLicense(Long userId, String licenseNumber, String categories, LocalDate expiryDate,
+                                   boolean notification30Sent, boolean notification7Sent) {}
 
     private void createDocumentNotification(VehicleDocument document, NotificationEventType eventType, long days) {
         NotificationLog entry = new NotificationLog();

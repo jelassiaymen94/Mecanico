@@ -1,7 +1,8 @@
+<div class="mx-tools" data-mx="true"></div>
 <section class="dispatch-page">
   <div class="container">
     <header class="page-hero">
-      <img class="hero-bg" src="/roadside-assistance.jpg" alt="" aria-hidden="true" />
+      <img class="hero-bg signature-photo" src="/roadside-assistance.jpg" alt="" aria-hidden="true" />
       <div class="hero-scrim" aria-hidden="true"></div>
       <div class="hero-copy">
         <h1>Une panne ? Un dépanneur arrive.</h1>
@@ -24,24 +25,7 @@
 
         @if (phase() === 'searching') {
           <div class="card searching-card" role="status">
-            <svg class="mc-car-svg" style="width: 150px; height: 48px" viewBox="0 0 200 64" fill="none" aria-hidden="true">
-              <line class="mc-road-line" x1="8" y1="56" x2="192" y2="56" stroke="rgba(20,20,20,0.22)" stroke-width="2" stroke-dasharray="10 8" />
-              <g class="mc-car-body">
-                <rect x="26" y="34" width="84" height="12" rx="2" fill="#141414" />
-                <path d="M110 22 L148 22 L166 34 L166 46 L110 46 Z" fill="#E03E36" />
-                <rect x="126" y="25" width="22" height="9" rx="1.5" fill="rgba(255,255,255,0.85)" />
-                <rect class="mc-beacon" x="122" y="15" width="12" height="6" rx="2" fill="#f59e0b" />
-                <path d="M36 34 L72 20 L78 24 L46 34 Z" fill="#52525b" />
-              </g>
-              <g class="mc-wheel">
-                <circle cx="54" cy="48" r="8" fill="#141414" stroke="#E03E36" stroke-width="2" />
-                <line x1="54" y1="42" x2="54" y2="54" stroke="#fff" stroke-width="1.4" />
-              </g>
-              <g class="mc-wheel">
-                <circle cx="144" cy="48" r="8" fill="#141414" stroke="#E03E36" stroke-width="2" />
-                <line x1="144" y1="42" x2="144" y2="54" stroke="#fff" stroke-width="1.4" />
-              </g>
-            </svg>
+            
             <div>
               <strong>Recherche de dépanneurs autour de vous...</strong>
               <p>Le service de dispatch localise les dépanneuses disponibles.</p>
@@ -105,23 +89,7 @@
                 <strong>{{ phase() === 'arrived' ? 'Dépanneur sur place' : 'Dépanneuse en approche' }}</strong>
                 <span>Suivi GPS actif en temps réel</span>
               </div>
-              <svg class="mc-car-svg" style="width: 170px; height: 50px" viewBox="0 0 200 64" fill="none">
-                <line class="mc-road-line" x1="8" y1="56" x2="192" y2="56" stroke="rgba(255,255,255,0.28)" stroke-width="2" stroke-dasharray="10 8" />
-                <g class="mc-car-body">
-                  <rect x="26" y="34" width="84" height="12" rx="2" fill="#27272a" />
-                  <path d="M110 22 L148 22 L166 34 L166 46 L110 46 Z" fill="#E03E36" />
-                  <rect x="126" y="25" width="22" height="9" rx="1.5" fill="rgba(255,255,255,0.88)" />
-                  <rect class="mc-beacon" x="122" y="15" width="12" height="6" rx="2" fill="#f59e0b" />
-                </g>
-                <g class="mc-wheel">
-                  <circle cx="54" cy="48" r="8" fill="#141414" stroke="#fff" stroke-width="2" />
-                  <line x1="54" y1="42" x2="54" y2="54" stroke="#E03E36" stroke-width="1.5" />
-                </g>
-                <g class="mc-wheel">
-                  <circle cx="144" cy="48" r="8" fill="#141414" stroke="#fff" stroke-width="2" />
-                  <line x1="144" y1="42" x2="144" y2="54" stroke="#E03E36" stroke-width="1.5" />
-                </g>
-              </svg>
+              
             </div>
             <div class="tracking-heading">
               <div>

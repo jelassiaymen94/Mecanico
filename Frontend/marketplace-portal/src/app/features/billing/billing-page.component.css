@@ -37,7 +37,7 @@
 .kpi-box {
   background: rgba(255, 255, 255, 0.08);
   border: 1px solid rgba(255, 255, 255, 0.14);
-  border-radius: 10px;
+  border-radius: 20px;
   padding: 0.65rem 0.95rem;
   min-width: 110px;
 }
@@ -277,3 +277,7 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* Studio component finish */
+.filter-bar,.invoice-card,.plan-card,.quote-form,.quote-result,.rev-card { border-radius: 22px; border: 1px solid var(--studio-edge); box-shadow: var(--studio-shadow); background: var(--studio-glass); }
+.billing-tabs { border-radius: 12px; }

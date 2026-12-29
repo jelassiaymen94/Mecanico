@@ -51,7 +51,7 @@ h1 {
 .alert {
   padding: 0.85rem 1rem;
   margin-bottom: 1rem;
-  border-radius: 10px;
+  border-radius: 20px;
   font-size: 0.88rem;
 }
 
@@ -322,3 +322,6 @@ h1 {
     width: 100%;
   }
 }
+
+/* Studio component finish */
+.form-section,.tip-card { border-radius: 22px; border: 1px solid var(--studio-edge); box-shadow: var(--studio-shadow); background: var(--studio-glass); }

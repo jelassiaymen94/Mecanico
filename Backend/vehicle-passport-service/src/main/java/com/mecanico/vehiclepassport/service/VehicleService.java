@@ -19,6 +19,7 @@ import com.mecanico.vehiclepassport.repository.VehicleBrandRepository;
 import com.mecanico.vehiclepassport.repository.VehicleDocumentRepository;
 import com.mecanico.vehiclepassport.repository.VehicleModelRepository;
 import com.mecanico.vehiclepassport.repository.VehicleRepository;
+import com.mecanico.vehiclepassport.repository.VehicleAssignmentRepository;
 import com.mecanico.vehiclepassport.security.AuthUser;
 import com.mecanico.vehiclepassport.security.CurrentUser;
 import jakarta.persistence.criteria.Join;
@@ -52,6 +53,7 @@ public class VehicleService {
     private final HealthScoreService healthScoreService;
     private final DtoMapper mapper;
     private final CurrentUser currentUser;
+    private final VehicleAssignmentRepository assignments;
 
     public VehicleService(VehicleRepository vehicles,
                           VehicleBrandRepository brands,
@@ -64,7 +66,7 @@ public class VehicleService {
                           ReminderService reminderService,
                           HealthScoreService healthScoreService,
                           DtoMapper mapper,
-                          CurrentUser currentUser) {
+                          CurrentUser currentUser, VehicleAssignmentRepository assignments) {
         this.vehicles = vehicles;
         this.brands = brands;
         this.models = models;
@@ -77,6 +79,7 @@ public class VehicleService {
         this.healthScoreService = healthScoreService;
         this.mapper = mapper;
         this.currentUser = currentUser;
+        this.assignments = assignments;
     }
 
     @Transactional
@@ -107,9 +110,10 @@ public class VehicleService {
                                                                        VehicleStatus status, int page, int size) {
         AuthUser user = currentUser.require();
         boolean manager = isManager(user);
+        Set<Long> assignedIds = assignments.findByDriverIdAndEndDateIsNull(user.id()).stream().map(a -> a.getVehicleId()).collect(Collectors.toSet());
         Specification<Vehicle> spec = (root, query, cb) -> cb.conjunction();
         if (!manager) {
-            spec = spec.and((root, query, cb) -> cb.equal(root.get("ownerId"), user.id()));
+            spec = spec.and((root, query, cb) -> cb.or(cb.equal(root.get("ownerId"), user.id()), root.get("id").in(assignedIds)));
         } else if (ownerId != null) {
             spec = spec.and((root, query, cb) -> cb.equal(root.get("ownerId"), ownerId));
         }
@@ -251,9 +255,8 @@ public class VehicleService {
     @Transactional(readOnly = true)
     public Set<Long> accessibleVehicleIds() {
         AuthUser user = currentUser.require();
-        List<Vehicle> list = isManager(user)
-                ? vehicles.findAllDetailed()
-                : vehicles.findAllByOwnerIdOrderByCreatedAtDesc(user.id());
+        List<Vehicle> list = isManager(user) ? vehicles.findAllDetailed() : vehicles.findAllByOwnerIdOrderByCreatedAtDesc(user.id());
+        if (!isManager(user)) assignments.findByDriverIdAndEndDateIsNull(user.id()).forEach(a -> vehicles.findById(a.getVehicleId()).ifPresent(v -> { if (!list.contains(v)) list.add(v); }));
         return list.stream().map(Vehicle::getId).collect(Collectors.toSet());
     }
 

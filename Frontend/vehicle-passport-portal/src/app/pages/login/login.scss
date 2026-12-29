@@ -1,1 +1,9 @@
 // Login layout is driven by the shared auth design system in src/styles.scss.
+
+
+/* Mecanico — optical material system */
+ .auth-card { background:#ffffffd9; border:1px solid white; border-radius:30px; box-shadow:0 24px 70px #26334420,inset 0 1px 0 white; backdrop-filter:blur(24px); } 
+
+/* Studio component finish */
+
+:host .auth-card { border-radius: 28px; box-shadow: var(--studio-shadow); }

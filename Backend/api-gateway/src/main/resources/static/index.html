@@ -160,8 +160,10 @@
       .bar a:hover {
         border-color: var(--red);
       }
+    body { background:#15191f; } .card { border-radius:14px; } .btn { border-radius:8px; } .mark { background:#c52635; } 
+      body{background:#11151b;color:#f3f5f7} .wrap{width:min(100% - 3rem,1200px);padding-top:3.5rem} header{padding-bottom:2rem;border-color:#ffffff20} .grid{gap:16px} .card{background:#1c222b;border:1px solid #343c48;border-radius:12px;box-shadow:none;position:relative;overflow:hidden} .card h2{color:#f4f5f7} .card p{color:#c1c8d2} .card:before{content:'';display:block;width:30px;height:3px;background:#e34a56;margin-bottom:14px} .btn{border-radius:7px} .btn.ghost{color:#e4e8ed;border-color:#596474} .pill{background:#252c36;color:#d9e0e8;border:1px solid #495362} .bar{background:#1c222b;border-color:#343c48;color:#c1c8d2} .card:hover{border-color:#687584} @media(max-width:600px){.wrap{width:calc(100% - 2rem);padding-top:1.5rem}}
     </style>
-  </head>
+  <link rel="stylesheet" href="experience.css"><script defer src="experience.js"></script><style>.gateway-filter{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:0 0 20px}.gateway-filter input{flex:1;min-width:180px;padding:12px;border-radius:9px;border:1px solid #8793a3;background:#fff;color:#17212d}.grid .card[hidden]{display:none!important}.gateway-filter label{font-weight:600}.gateway-filter span{font-size:12px}</style></head>
   <body>
     <div class="wrap">
       <header>
@@ -177,7 +179,7 @@
         <div class="pill"><span>●</span> PORT :8084</div>
       </header>
 
-      <div class="grid">
+      <div class="mx-tools" data-mx="true"></div><div class="gateway-filter"><label for="service-filter">Rechercher un service</label><input id="service-filter" type="search" placeholder="Nom, port, API…"><span id="service-count" aria-live="polite"></span></div><div class="grid">
         <article class="card">
           <small>mecanico-user-service · :8083</small>
           <h2>Users &amp; Access</h2>
@@ -261,5 +263,5 @@
         </div>
       </div>
     </div>
-  </body>
+  <script>const search=document.getElementById('service-filter'), cards=[...document.querySelectorAll('.grid .card')];function filter(){let n=0;for(const card of cards){const show=card.textContent.toLowerCase().includes(search.value.trim().toLowerCase());card.hidden=!show;if(show)n++;}document.getElementById('service-count').textContent=n+' / '+cards.length+' services configurés';}search.addEventListener('input',filter);filter();</script></body>
 </html>

@@ -206,3 +206,7 @@ h2 {
     justify-content: center;
   }
 }
+
+/* Studio component finish */
+.request-card { border-radius: 22px; border: 1px solid var(--studio-edge); box-shadow: var(--studio-shadow); background: var(--studio-glass); }
+.service-option { border-radius: 12px; }

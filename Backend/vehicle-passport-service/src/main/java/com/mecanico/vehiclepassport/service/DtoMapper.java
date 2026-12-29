@@ -140,6 +140,7 @@ public class DtoMapper {
                 log.getVehicleId(),
                 log.getDocumentId(),
                 log.getReminderId(),
+                log.getUserId(),
                 log.getEventType().name(),
                 log.getMessage(),
                 log.getChannel().name(),

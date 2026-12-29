@@ -1,3 +1,5 @@
+<div class="mx-tools" data-mx="true"></div>
+<aside class="mx-editorial"><img src="experience/roadside-assistance.webp" alt="" loading="lazy"/><div><small>Mecanico / Signature</small><strong>Address book</strong><button type="button" data-mx-preview="experience/roadside-assistance.webp" data-mx-title="Address book">View photograph</button></div></aside>
 <div class="page-header">
   <div>
     <span class="eyebrow">Account</span>
@@ -20,7 +22,9 @@
     <div class="surface-header">
       <div>
         <div class="section-title">{{ editingId() ? 'Edit address' : 'New address' }}</div>
-        <div class="text-muted-app small">Fields marked with * are required.</div>
+        <div class="text-muted-app small">
+          Pinpoint the address on the map to save precise coordinates for dispatch &amp; delivery.
+        </div>
       </div>
       <button type="button" class="btn-icon" aria-label="Close" (click)="cancel()">
         <i class="bi bi-x-lg"></i>
@@ -48,23 +52,56 @@
             <label class="form-label" for="addrPhone">Phone</label>
             <input id="addrPhone" class="form-control" formControlName="phone" placeholder="+216 ..." />
           </div>
-          <div class="col-12">
+
+          <!-- Street with Nominatim autocomplete -->
+          <div class="col-12 position-relative">
             <label class="form-label" for="addrStreet">Street address *</label>
-            <input id="addrStreet" class="form-control" formControlName="street" placeholder="12 Rue du Lac Turkana" />
+            <input
+              id="addrStreet"
+              class="form-control"
+              formControlName="street"
+              placeholder="12 Rue du Lac Turkana"
+              (input)="onStreetInput()"
+            />
             @if (form.controls.street.touched && form.controls.street.invalid) {
               <div class="text-danger small mt-1">Street address is required.</div>
             }
+            @if (showSuggestions() && searchSuggestions().length > 0) {
+              <div class="autocomplete-list">
+                <strong class="small text-muted-app d-block px-3 mb-1">Select a result</strong>
+                @for (item of searchSuggestions(); track item.label) {
+                  <button
+                    type="button"
+                    class="dropdown-item suggestion-item"
+                    (click)="selectSuggestion(item)"
+                  >
+                    {{ item.label }}
+                  </button>
+                }
+              </div>
+            }
           </div>
+
           <div class="col-sm-4">
             <label class="form-label" for="addrCity">City *</label>
-            <input id="addrCity" class="form-control" formControlName="city" placeholder="Tunis" />
+            <input id="addrCity" class="form-control" formControlName="city" placeholder="Tunis" list="tn-cities" />
+            <datalist id="tn-cities">
+              @for (governorate of governorates(); track governorate.isoCode) {
+                <option [value]="governorate.capital"></option>
+              }
+            </datalist>
             @if (form.controls.city.touched && form.controls.city.invalid) {
               <div class="text-danger small mt-1">City is required.</div>
             }
           </div>
           <div class="col-sm-4">
             <label class="form-label" for="addrGov">Governorate</label>
-            <input id="addrGov" class="form-control" formControlName="governorate" />
+            <select id="addrGov" class="form-select" formControlName="governorate">
+              <option value="">Select governorate</option>
+              @for (governorate of governorates(); track governorate.isoCode) {
+                <option [value]="governorate.name">{{ governorate.name }}</option>
+              }
+            </select>
           </div>
           <div class="col-sm-4">
             <label class="form-label" for="addrPostal">Postal code</label>
@@ -72,8 +109,43 @@
           </div>
           <div class="col-sm-6">
             <label class="form-label" for="addrCountry">Country</label>
-            <input id="addrCountry" class="form-control" formControlName="country" />
+            <input id="addrCountry" class="form-control" formControlName="country" readonly />
           </div>
+          <div class="col-12">
+            <label class="form-label" for="addrNotes">Delivery / access notes</label>
+            <textarea id="addrNotes" class="form-control" rows="2" formControlName="accessNotes" maxlength="500" placeholder="Basement parking, badge required..."></textarea>
+          </div>
+
+          <!-- Map picker -->
+          <div class="col-12">
+            <label class="form-label d-flex align-items-center gap-2">
+              Map position
+              <button
+                type="button"
+                class="btn btn-outline-secondary btn-sm ms-auto"
+                (click)="useCurrentLocation()"
+                [disabled]="!geolocationAvailable"
+              >
+                <i class="bi bi-search"></i> Use my location
+              </button>
+              @if (markerPosition()) {
+                <button type="button" class="btn btn-outline-danger btn-sm ms-2" (click)="clearPosition()">
+                  <i class="bi bi-x-circle"></i> Clear
+                </button>
+              }
+            </label>
+            <div
+              #mapdiv
+              id="address-map"
+              class="address-map"
+            ></div>
+            <div class="mt-2 d-flex gap-2">
+              <span class="badge-soft text-muted-app small">
+                {{ markerPosition() ? 'Pin set: ' + markerPosition()!.lat.toFixed(5) + ', ' + markerPosition()!.lng.toFixed(5) : 'No pin yet — click the map or search above' }}
+              </span>
+            </div>
+          </div>
+
           <div class="col-sm-6 d-flex align-items-end">
             <div class="form-check mb-2">
               <input class="form-check-input" type="checkbox" id="defaultAddress" formControlName="defaultAddress" />
@@ -127,6 +199,16 @@
               }
             </p>
             <p class="address-line mb-0">{{ address.country }}</p>
+            @if (address.accessNotes) {
+              <p class="address-line small mt-2 mb-0"><i class="bi bi-info-circle me-1"></i>{{ address.accessNotes }}</p>
+            }
+            @if (address.latitude != null && address.longitude != null) {
+              <div class="mt-2 pt-2 border-top">
+                <small class="text-muted-app">
+                  <i class="bi bi-geo-alt-fill me-1"></i> {{ coordsText(address) }}
+                </small>
+              </div>
+            }
           </div>
           <div class="address-actions">
             @if (!address.defaultAddress) {

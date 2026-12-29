@@ -382,3 +382,18 @@
     pointer-events: auto;
   }
 }
+
+
+/* Mecanico — optical material system */
+ .sidebar { background:linear-gradient(155deg,#ffffffed,#e7edf5e8); color:#263344; border:1px solid white; box-shadow: 8px 0 36px #2633440b; backdrop-filter:blur(28px) saturate(150%); } .sidebar-brand strong { color:#202733; } .sidebar-brand small,.nav-caption { color:#586779; } .nav-link-app { color:#425267; border-radius:12px; } .nav-link-app:hover { color:#172334; background:#ffffffa0; } .nav-link-app.active { color:#172334; background:#fff; box-shadow:0 3px 12px #24364b15,inset 0 1px 0 white; } .brand-mark { background:#263344; box-shadow:inset 0 1px 0 #ffffff55,0 4px 12px #26334422; } .topbar { background:#ffffffb8; backdrop-filter:blur(24px) saturate(150%); border-bottom:1px solid #fff; } .sidebar-footer { color:#425267; } .sidebar-footer a,.sidebar-footer button { color:#425267; } 
+
+/* Studio component finish */
+
+.sidebar { background: linear-gradient(155deg,#293646,#141c29 75%); border-right: 1px solid #ffffff24; box-shadow: 12px 0 36px -25px #142235; }
+.sidebar-brand small,.nav-caption { color: #aab9ca; }
+.nav-link-app { border-radius: 12px; }
+.nav-link-app.active,.nav-link-app:hover { background: #ffffff18; box-shadow: inset 0 1px 0 #ffffff20; }
+.topbar { background: rgba(246,249,252,.82); backdrop-filter: blur(22px) saturate(150%); border-bottom: 1px solid #fff; }
+.brand-mark { box-shadow: inset 0 1px 0 #ffffff60,0 6px 16px #0003; }
+
+.sidebar { background:#171b21; } .brand-mark { background:#c52635; box-shadow:none; } .nav-link-app { color:#b9c0ca; } .nav-caption,.sidebar-brand small { color:#9aa3af; } .nav-link-app.active { background:#ffffff16; color:white; box-shadow:inset 3px 0 #e34650; } .topbar { background:#ffffffc9; backdrop-filter:blur(24px) saturate(145%); }

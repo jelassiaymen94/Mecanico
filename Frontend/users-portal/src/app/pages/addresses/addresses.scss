@@ -34,3 +34,53 @@
   background: #f8fafc;
   border-radius: 0 0 var(--mc-radius) var(--mc-radius);
 }
+
+/* Map picker */
+.address-map {
+  width: 100%;
+  height: 340px;
+  border: 1px solid var(--mc-line);
+  border-radius: var(--mc-radius);
+  background: #eef2f7;
+  margin-top: 0.5rem;
+}
+
+.autocomplete-list {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  z-index: 1050;
+  border: 1px solid var(--mc-line);
+  border-top: 0;
+  border-radius: 0 0 var(--mc-radius) var(--mc-radius);
+  background: #ffffff;
+  box-shadow: 0 8px 16px rgba(0, 0, 0, 0.08);
+  max-height: 260px;
+  overflow-y: auto;
+}
+
+.suggestion-item {
+  padding: 0.6rem 1rem;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+  font-size: 0.85rem;
+  color: #334155;
+  transition: background 0.1s;
+}
+
+.suggestion-item:hover {
+  background: var(--mc-brand-soft);
+  color: var(--mc-brand);
+}
+
+.leaflet-container .leaflet-popup-content-wrapper,
+.leaflet-container .leaflet-popup-tip {
+  background: white;
+  color: #1e293b;
+}
+
+/* Studio component finish */
+.address-card { border-radius: 22px; border: 1px solid var(--studio-edge); box-shadow: var(--studio-shadow); background: var(--studio-glass); }

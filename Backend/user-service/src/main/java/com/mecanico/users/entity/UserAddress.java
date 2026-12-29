@@ -75,6 +75,9 @@ public class UserAddress {
     @Column(name = "updated_at", nullable = false)
     private LocalDateTime updatedAt;
 
+    @Column(name = "access_notes", length = 500)
+    private String accessNotes;
+
     @PrePersist
     void onCreate() {
         LocalDateTime now = LocalDateTime.now();

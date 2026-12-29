@@ -25,7 +25,10 @@ public class UserMapper {
                 user.getDateOfBirth(),
                 user.isEmailVerified(),
                 user.getLastLoginAt(),
-                user.getCreatedAt()
+                user.getCreatedAt(),
+                user.getEmergencyContactName(),
+                user.getEmergencyContactPhone(),
+                user.getBloodType()
         );
     }
 
@@ -43,7 +46,8 @@ public class UserMapper {
                 address.getLatitude(),
                 address.getLongitude(),
                 address.isDefaultAddress(),
-                address.getCreatedAt()
+                address.getCreatedAt(),
+                address.getAccessNotes()
         );
     }
 

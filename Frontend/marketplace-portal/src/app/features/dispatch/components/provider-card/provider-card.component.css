@@ -82,3 +82,6 @@
   justify-content: center;
   font-size: 0.78rem;
 }
+
+/* Studio component finish */
+.provider-card { border-radius: 22px; border: 1px solid var(--studio-edge); box-shadow: var(--studio-shadow); background: var(--studio-glass); }

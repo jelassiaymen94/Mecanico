@@ -681,3 +681,7 @@
     grid-template-columns: repeat(2, 1fr);
   }
 }
+
+/* Studio component finish */
+.garage-auth-gate,.vehicle-card { border-radius: 22px; border: 1px solid var(--studio-edge); box-shadow: var(--studio-shadow); background: var(--studio-glass); }
+.quick-btn { border-radius: 12px; }
