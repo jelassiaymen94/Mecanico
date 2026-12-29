@@ -27,6 +27,9 @@ public class ServiceRequest {
     @Column(name = "customer_id", nullable = false, length = 64)
     private String customerId;
 
+    @Column(name = "contact_email", length = 180)
+    private String contactEmail;
+
     @Enumerated(EnumType.STRING)
     @Column(name = "service_type", nullable = false, length = 30)
     private ServiceType serviceType;
@@ -98,6 +101,14 @@ public class ServiceRequest {
 
     public String getCustomerId() {
         return customerId;
+    }
+
+    public String getContactEmail() {
+        return contactEmail;
+    }
+
+    public void setContactEmail(String contactEmail) {
+        this.contactEmail = contactEmail;
     }
 
     public ServiceType getServiceType() {

@@ -1,9 +1,11 @@
 package com.mecanico.dispatch.dto;
 
 import com.mecanico.dispatch.entity.Assignment;
+import com.mecanico.dispatch.util.RouteCodec;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.List;
 
 public record AssignmentResponse(
         Long id,
@@ -13,6 +15,8 @@ public record AssignmentResponse(
         int progressPercent,
         double currentLat,
         double currentLng,
+        String routingSource,
+        List<RoutePoint> route,
         Instant assignedAt,
         Instant startedAt
 ) {
@@ -25,6 +29,8 @@ public record AssignmentResponse(
                 assignment.getProgressPercent(),
                 assignment.getCurrentLat(),
                 assignment.getCurrentLng(),
+                assignment.getRoutingSource(),
+                RouteCodec.decode(assignment.getRouteGeometry()),
                 assignment.getAssignedAt(),
                 assignment.getStartedAt()
         );

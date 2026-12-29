@@ -3,6 +3,9 @@ package com.mecanico.dispatch.service;
 import com.mecanico.dispatch.dto.NearbyProviderResponse;
 import com.mecanico.dispatch.dto.ProviderRequest;
 import com.mecanico.dispatch.dto.ProviderResponse;
+import com.mecanico.dispatch.dto.RoutePoint;
+import com.mecanico.dispatch.dto.RoutePreviewResponse;
+import com.mecanico.dispatch.dto.RouteResult;
 import com.mecanico.dispatch.entity.Provider;
 import com.mecanico.dispatch.entity.ProviderStatus;
 import com.mecanico.dispatch.exception.ResourceNotFoundException;
@@ -29,11 +32,14 @@ class ProviderServiceTest {
     @Mock
     private ProviderRepository providerRepository;
 
+    @Mock
+    private RoutingService routingService;
+
     private ProviderService providerService;
 
     @BeforeEach
     void setUp() {
-        providerService = new ProviderService(providerRepository, 30.0);
+        providerService = new ProviderService(providerRepository, 30.0, routingService);
     }
 
     @Test
@@ -84,6 +90,27 @@ class ProviderServiceTest {
         assertThatThrownBy(() -> providerService.get(99L))
                 .isInstanceOf(ResourceNotFoundException.class)
                 .hasMessageContaining("99");
+    }
+
+    @Test
+    void routePreviewShouldDelegateToRoutingService() {
+        Provider provider = provider(1L, "Karim Assistance", 36.8105, 10.1875);
+        RouteResult route = new RouteResult(
+                List.of(new RoutePoint(36.8105, 10.1875), new RoutePoint(36.8065, 10.1815)),
+                new BigDecimal("0.94"),
+                2,
+                "OSRM"
+        );
+        when(providerRepository.findById(1L)).thenReturn(Optional.of(provider));
+        when(routingService.route(36.8105, 10.1875, 36.8065, 10.1815)).thenReturn(route);
+
+        RoutePreviewResponse response = providerService.routePreview(1L, 36.8065, 10.1815);
+
+        assertThat(response.providerId()).isEqualTo(1L);
+        assertThat(response.source()).isEqualTo("OSRM");
+        assertThat(response.distanceKm()).isEqualByComparingTo("0.94");
+        assertThat(response.etaMinutes()).isEqualTo(2);
+        assertThat(response.points()).hasSize(2);
     }
 
     private Provider provider(Long id, String name, double latitude, double longitude) {

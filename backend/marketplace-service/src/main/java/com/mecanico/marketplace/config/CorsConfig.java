@@ -20,5 +20,10 @@ public class CorsConfig implements WebMvcConfigurer {
                 .allowedOrigins(allowedOrigins.split(","))
                 .allowedMethods("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS")
                 .allowedHeaders("*");
+        // WebSocket handshake (/ws/chat) also carries an Origin header.
+        registry.addMapping("/ws/**")
+                .allowedOrigins(allowedOrigins.split(","))
+                .allowedMethods("GET", "OPTIONS")
+                .allowedHeaders("*");
     }
 }

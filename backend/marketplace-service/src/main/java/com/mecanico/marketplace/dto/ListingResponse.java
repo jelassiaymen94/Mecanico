@@ -20,6 +20,7 @@ public record ListingResponse(
         BigDecimal price,
         Integer quantity,
         String city,
+        String contactEmail,
         ListingStatus status,
         Instant createdAt,
         Instant updatedAt
@@ -37,6 +38,7 @@ public record ListingResponse(
                 listing.getPrice(),
                 listing.getQuantity(),
                 listing.getCity(),
+                listing.getContactEmail(),
                 listing.getStatus(),
                 listing.getCreatedAt(),
                 listing.getUpdatedAt()

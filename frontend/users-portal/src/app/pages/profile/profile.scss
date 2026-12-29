@@ -1,0 +1,23 @@
+.account-list div {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.45rem 0;
+  border-bottom: 1px dashed #f1f5f9;
+  font-size: 0.83rem;
+}
+
+.account-list div:last-child {
+  border-bottom: 0;
+}
+
+.account-list dt {
+  color: var(--mc-muted);
+  font-weight: 500;
+}
+
+.account-list dd {
+  margin: 0;
+  font-weight: 600;
+  text-align: right;
+}

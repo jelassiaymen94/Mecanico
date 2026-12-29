@@ -4,6 +4,8 @@ import com.mecanico.dispatch.dto.NearbyProviderResponse;
 import com.mecanico.dispatch.dto.PageResponse;
 import com.mecanico.dispatch.dto.ProviderRequest;
 import com.mecanico.dispatch.dto.ProviderResponse;
+import com.mecanico.dispatch.dto.RoutePreviewResponse;
+import com.mecanico.dispatch.dto.RouteResult;
 import com.mecanico.dispatch.entity.Provider;
 import com.mecanico.dispatch.entity.ProviderStatus;
 import com.mecanico.dispatch.exception.ResourceNotFoundException;
@@ -24,14 +26,17 @@ import java.util.List;
 public class ProviderService {
 
     private final ProviderRepository providerRepository;
+    private final RoutingService routingService;
     private final double averageSpeedKmh;
 
     public ProviderService(
             ProviderRepository providerRepository,
-            @Value("${app.dispatch.average-speed-kmh:30}") double averageSpeedKmh
+            @Value("${app.dispatch.average-speed-kmh:30}") double averageSpeedKmh,
+            RoutingService routingService
     ) {
         this.providerRepository = providerRepository;
         this.averageSpeedKmh = averageSpeedKmh;
+        this.routingService = routingService;
     }
 
     public ProviderResponse create(ProviderRequest request) {
@@ -102,6 +107,18 @@ public class ProviderService {
                         .thenComparing(NearbyProviderResponse::name))
                 .limit(limit)
                 .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public RoutePreviewResponse routePreview(Long providerId, double targetLat, double targetLng) {
+        Provider provider = findById(providerId);
+        RouteResult route = routingService.route(
+                provider.getCurrentLat(),
+                provider.getCurrentLng(),
+                targetLat,
+                targetLng
+        );
+        return RoutePreviewResponse.from(providerId, route);
     }
 
     private Provider findById(Long id) {

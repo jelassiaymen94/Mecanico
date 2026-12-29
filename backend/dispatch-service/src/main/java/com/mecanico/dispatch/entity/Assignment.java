@@ -52,11 +52,20 @@ public class Assignment {
     @Column(name = "current_lng", nullable = false)
     private double currentLng;
 
+    @Column(name = "routing_source", length = 30)
+    private String routingSource;
+
+    @Column(name = "route_geometry", columnDefinition = "TEXT")
+    private String routeGeometry;
+
     @Column(name = "distance_km", nullable = false, precision = 8, scale = 2)
     private BigDecimal distanceKm;
 
     @Column(name = "eta_minutes", nullable = false)
     private int etaMinutes;
+
+    @Column(name = "initial_eta_minutes")
+    private Integer initialEtaMinutes;
 
     @Column(name = "progress_percent", nullable = false)
     private int progressPercent;
@@ -96,6 +105,7 @@ public class Assignment {
         this.currentLng = startLng;
         this.distanceKm = distanceKm;
         this.etaMinutes = etaMinutes;
+        this.initialEtaMinutes = etaMinutes;
         this.progressPercent = 0;
         this.assignedAt = Instant.now();
         this.updatedAt = this.assignedAt;
@@ -141,12 +151,29 @@ public class Assignment {
         return currentLng;
     }
 
+    public String getRoutingSource() {
+        return routingSource;
+    }
+
+    public String getRouteGeometry() {
+        return routeGeometry;
+    }
+
+    public void setRoute(String routingSource, String routeGeometry) {
+        this.routingSource = routingSource;
+        this.routeGeometry = routeGeometry;
+    }
+
     public BigDecimal getDistanceKm() {
         return distanceKm;
     }
 
     public int getEtaMinutes() {
         return etaMinutes;
+    }
+
+    public int getInitialEtaMinutes() {
+        return initialEtaMinutes == null || initialEtaMinutes <= 0 ? etaMinutes : initialEtaMinutes;
     }
 
     public int getProgressPercent() {

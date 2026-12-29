@@ -25,6 +25,9 @@ public class Listing {
     @Column(name = "seller_id", nullable = false, length = 64)
     private String sellerId;
 
+    @Column(name = "contact_email", length = 180)
+    private String contactEmail;
+
     @Column(nullable = false, length = 180)
     private String title;
 
@@ -81,7 +84,36 @@ public class Listing {
             Integer quantity,
             String city
     ) {
+        this(
+                sellerId,
+                null,
+                title,
+                description,
+                category,
+                brand,
+                compatibleModels,
+                condition,
+                price,
+                quantity,
+                city
+        );
+    }
+
+    public Listing(
+            String sellerId,
+            String contactEmail,
+            String title,
+            String description,
+            ListingCategory category,
+            String brand,
+            String compatibleModels,
+            ItemCondition condition,
+            BigDecimal price,
+            Integer quantity,
+            String city
+    ) {
         this.sellerId = sellerId;
+        this.contactEmail = contactEmail;
         this.title = title;
         this.description = description;
         this.category = category;
@@ -103,6 +135,14 @@ public class Listing {
 
     public void setSellerId(String sellerId) {
         this.sellerId = sellerId;
+    }
+
+    public String getContactEmail() {
+        return contactEmail;
+    }
+
+    public void setContactEmail(String contactEmail) {
+        this.contactEmail = contactEmail;
     }
 
     public String getTitle() {

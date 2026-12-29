@@ -1,6 +1,7 @@
 package com.mecanico.dispatch.service;
 
 import com.mecanico.dispatch.dto.PageResponse;
+import com.mecanico.dispatch.dto.RouteResult;
 import com.mecanico.dispatch.dto.ServiceRequestCreateRequest;
 import com.mecanico.dispatch.dto.ServiceRequestResponse;
 import com.mecanico.dispatch.dto.ServiceRequestUpdateRequest;
@@ -13,8 +14,7 @@ import com.mecanico.dispatch.exception.ConflictException;
 import com.mecanico.dispatch.exception.ResourceNotFoundException;
 import com.mecanico.dispatch.repository.ProviderRepository;
 import com.mecanico.dispatch.repository.ServiceRequestRepository;
-import com.mecanico.dispatch.util.GeoUtils;
-import org.springframework.beans.factory.annotation.Value;
+import com.mecanico.dispatch.util.RouteCodec;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
@@ -29,16 +29,19 @@ public class ServiceRequestService {
 
     private final ServiceRequestRepository serviceRequestRepository;
     private final ProviderRepository providerRepository;
-    private final double averageSpeedKmh;
+    private final RoutingService routingService;
+    private final DispatchEmailNotifier dispatchEmailNotifier;
 
     public ServiceRequestService(
             ServiceRequestRepository serviceRequestRepository,
             ProviderRepository providerRepository,
-            @Value("${app.dispatch.average-speed-kmh:30}") double averageSpeedKmh
+            RoutingService routingService,
+            DispatchEmailNotifier dispatchEmailNotifier
     ) {
         this.serviceRequestRepository = serviceRequestRepository;
         this.providerRepository = providerRepository;
-        this.averageSpeedKmh = averageSpeedKmh;
+        this.routingService = routingService;
+        this.dispatchEmailNotifier = dispatchEmailNotifier;
     }
 
     public ServiceRequestResponse create(ServiceRequestCreateRequest request) {
@@ -53,8 +56,11 @@ public class ServiceRequestService {
                 normalizeOptional(request.vehicle()),
                 request.description().trim()
         );
+        serviceRequest.setContactEmail(normalizeOptional(request.contactEmail()));
         serviceRequest.setStatus(ServiceRequestStatus.REQUESTED);
-        return ServiceRequestResponse.from(serviceRequestRepository.save(serviceRequest));
+        ServiceRequest saved = serviceRequestRepository.save(serviceRequest);
+        dispatchEmailNotifier.requestCreated(saved);
+        return ServiceRequestResponse.from(saved);
     }
 
     @Transactional(readOnly = true)
@@ -115,7 +121,7 @@ public class ServiceRequestService {
             throw new ConflictException("Provider " + providerId + " is not available");
         }
 
-        double distanceKm = GeoUtils.distanceKm(
+        RouteResult route = routingService.route(
                 provider.getCurrentLat(),
                 provider.getCurrentLng(),
                 serviceRequest.getPickupLat(),
@@ -129,9 +135,10 @@ public class ServiceRequestService {
                 provider.getCurrentLng(),
                 serviceRequest.getPickupLat(),
                 serviceRequest.getPickupLng(),
-                GeoUtils.roundedDistanceKm(distanceKm),
-                GeoUtils.etaMinutes(distanceKm, averageSpeedKmh)
+                route.distanceKm(),
+                route.etaMinutes()
         );
+        assignment.setRoute(route.source(), RouteCodec.encode(route.points()));
 
         serviceRequest.setAssignment(assignment);
         serviceRequest.setStatus(ServiceRequestStatus.ASSIGNED);

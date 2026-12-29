@@ -9,6 +9,7 @@ import java.time.Instant;
 public record ServiceRequestResponse(
         Long id,
         String customerId,
+        String contactEmail,
         ServiceType serviceType,
         String pickupLabel,
         String pickupAddress,
@@ -30,6 +31,7 @@ public record ServiceRequestResponse(
         return new ServiceRequestResponse(
                 request.getId(),
                 request.getCustomerId(),
+                request.getContactEmail(),
                 request.getServiceType(),
                 request.getPickupLabel(),
                 request.getPickupAddress(),

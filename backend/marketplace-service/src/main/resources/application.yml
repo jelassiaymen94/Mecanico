@@ -16,9 +16,31 @@ spring:
   flyway:
     enabled: true
     locations: classpath:db/migration
+  mail:
+    host: ${MAIL_HOST:localhost}
+    port: ${MAIL_PORT:1025}
+    username: ${MAIL_USERNAME:}
+    password: ${MAIL_PASSWORD:}
+    properties:
+      mail:
+        smtp:
+          auth: ${MAIL_SMTP_AUTH:false}
+          starttls:
+            enable: ${MAIL_SMTP_STARTTLS:false}
+          connectiontimeout: ${MAIL_TIMEOUT_MS:3000}
+          timeout: ${MAIL_TIMEOUT_MS:3000}
+          writetimeout: ${MAIL_TIMEOUT_MS:3000}
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          # Token issuer (iss claim) validated on every request.
+          issuer-uri: ${KEYCLOAK_ISSUER_URI:http://localhost:8099/realms/mecanico}
+          # JWKS endpoint used to verify the token signature.
+          jwk-set-uri: ${KEYCLOAK_JWK_SET_URI:http://localhost:8099/realms/mecanico/protocol/openid-connect/certs}
 
 server:
-  port: ${SERVER_PORT:8081}
+  port: ${SERVER_PORT:8085}
   error:
     include-message: never
 
@@ -30,6 +52,19 @@ eureka:
     fetch-registry: true
   instance:
     prefer-ip-address: true
+    instance-id: ${spring.application.name}:${server.port}
+
+app:
+  cors:
+    allowed-origins: ${CORS_ORIGINS:http://localhost:4200,http://localhost:4201,http://localhost:4202,http://127.0.0.1:4200,http://127.0.0.1:4201,http://127.0.0.1:4202}
+  mail:
+    # When disabled (tests), emails are skipped and logged instead of sent.
+    enabled: ${MAIL_ENABLED:true}
+    from: ${MAIL_FROM:no-reply@mecanico.tn}
+  security:
+    keycloak:
+      # Keycloak client whose roles are read from resource_access.<client-id>.roles
+      client-id: ${KEYCLOAK_CLIENT_ID:mecanico-api}
 
 springdoc:
   swagger-ui:

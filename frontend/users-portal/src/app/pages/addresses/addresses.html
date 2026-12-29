@@ -1,0 +1,176 @@
+<div class="page-header">
+  <div>
+    <span class="eyebrow">Account</span>
+    <h1>My addresses</h1>
+    <p>Store the locations used for services, deliveries and vehicle interventions.</p>
+  </div>
+  @if (!showForm()) {
+    <button type="button" class="btn btn-brand" (click)="startAdd()">
+      <i class="bi bi-plus-lg me-1"></i> Add address
+    </button>
+  }
+</div>
+
+@if (error()) {
+  <div class="alert alert-danger py-2 px-3 small" role="alert">{{ error() }}</div>
+}
+
+@if (showForm()) {
+  <div class="surface mb-4">
+    <div class="surface-header">
+      <div>
+        <div class="section-title">{{ editingId() ? 'Edit address' : 'New address' }}</div>
+        <div class="text-muted-app small">Fields marked with * are required.</div>
+      </div>
+      <button type="button" class="btn-icon" aria-label="Close" (click)="cancel()">
+        <i class="bi bi-x-lg"></i>
+      </button>
+    </div>
+    <div class="surface-body">
+      @if (formError()) {
+        <div class="alert alert-danger py-2 px-3 small" role="alert">{{ formError() }}</div>
+      }
+      <form [formGroup]="form" (ngSubmit)="save()" novalidate>
+        <div class="row g-3">
+          <div class="col-sm-4">
+            <label class="form-label">Label</label>
+            <select class="form-select" formControlName="label">
+              @for (label of labels; track label) {
+                <option [value]="label">{{ addressLabels[label] }}</option>
+              }
+            </select>
+          </div>
+          <div class="col-sm-4">
+            <label class="form-label" for="addrFullName">Recipient</label>
+            <input id="addrFullName" class="form-control" formControlName="fullName" />
+          </div>
+          <div class="col-sm-4">
+            <label class="form-label" for="addrPhone">Phone</label>
+            <input id="addrPhone" class="form-control" formControlName="phone" placeholder="+216 ..." />
+          </div>
+          <div class="col-12">
+            <label class="form-label" for="addrStreet">Street address *</label>
+            <input id="addrStreet" class="form-control" formControlName="street" placeholder="12 Rue du Lac Turkana" />
+            @if (form.controls.street.touched && form.controls.street.invalid) {
+              <div class="text-danger small mt-1">Street address is required.</div>
+            }
+          </div>
+          <div class="col-sm-4">
+            <label class="form-label" for="addrCity">City *</label>
+            <input id="addrCity" class="form-control" formControlName="city" placeholder="Tunis" />
+            @if (form.controls.city.touched && form.controls.city.invalid) {
+              <div class="text-danger small mt-1">City is required.</div>
+            }
+          </div>
+          <div class="col-sm-4">
+            <label class="form-label" for="addrGov">Governorate</label>
+            <input id="addrGov" class="form-control" formControlName="governorate" />
+          </div>
+          <div class="col-sm-4">
+            <label class="form-label" for="addrPostal">Postal code</label>
+            <input id="addrPostal" class="form-control" formControlName="postalCode" />
+          </div>
+          <div class="col-sm-6">
+            <label class="form-label" for="addrCountry">Country</label>
+            <input id="addrCountry" class="form-control" formControlName="country" />
+          </div>
+          <div class="col-sm-6 d-flex align-items-end">
+            <div class="form-check mb-2">
+              <input class="form-check-input" type="checkbox" id="defaultAddress" formControlName="defaultAddress" />
+              <label class="form-check-label small" for="defaultAddress">Use as my default address</label>
+            </div>
+          </div>
+        </div>
+        <div class="d-flex justify-content-end gap-2 mt-4">
+          <button type="button" class="btn btn-outline-secondary" (click)="cancel()">Cancel</button>
+          <button type="submit" class="btn btn-brand" [disabled]="saving()">
+            @if (saving()) {
+              <span class="spinner-border spinner-border-sm me-2"></span>
+            }
+            {{ editingId() ? 'Save address' : 'Add address' }}
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+}
+
+@if (loading()) {
+  <div class="surface surface-body text-center py-5">
+    <span class="spinner-border text-primary"></span>
+    <div class="text-muted-app small mt-2">Loading addresses…</div>
+  </div>
+} @else {
+  <div class="row g-3">
+    @for (address of addresses(); track address.id) {
+      <div class="col-md-6 col-xl-4">
+        <div class="surface address-card h-100">
+          <div class="surface-body">
+            <div class="d-flex justify-content-between align-items-start mb-3">
+              <span class="address-icon"><i class="bi" [class]="'bi ' + iconFor(address.label)"></i></span>
+              <div class="text-end">
+                <span class="badge-soft">{{ addressLabels[address.label] }}</span>
+                @if (address.defaultAddress) {
+                  <span class="badge-soft badge-soft--active ms-1">Default</span>
+                }
+              </div>
+            </div>
+            <h3 class="address-recipient">{{ address.fullName || 'Recipient not set' }}</h3>
+            @if (address.phone) {
+              <div class="text-muted-app small mb-2"><i class="bi bi-telephone me-1"></i>{{ address.phone }}</div>
+            }
+            <p class="address-line mb-1">{{ address.street }}</p>
+            <p class="address-line mb-0">
+              {{ address.postalCode ? address.postalCode + ' ' : '' }}{{ address.city }}
+              @if (address.governorate) {
+                · {{ address.governorate }}
+              }
+            </p>
+            <p class="address-line mb-0">{{ address.country }}</p>
+          </div>
+          <div class="address-actions">
+            @if (!address.defaultAddress) {
+              <button
+                type="button"
+                class="btn btn-sm btn-soft"
+                [disabled]="busyId() === address.id"
+                (click)="setDefault(address)"
+              >
+                <i class="bi bi-star me-1"></i> Set default
+              </button>
+            } @else {
+              <span class="text-muted-app small"><i class="bi bi-star-fill text-warning me-1"></i>Default address</span>
+            }
+            <span class="ms-auto d-flex gap-1">
+              <button type="button" class="btn-icon" title="Edit" (click)="startEdit(address)">
+                <i class="bi bi-pencil"></i>
+              </button>
+              <button
+                type="button"
+                class="btn-icon danger"
+                title="Delete"
+                [disabled]="busyId() === address.id"
+                (click)="remove(address)"
+              >
+                <i class="bi bi-trash"></i>
+              </button>
+            </span>
+          </div>
+        </div>
+      </div>
+    } @empty {
+      <div class="col-12">
+        <div class="surface">
+          <div class="empty-state">
+            <i class="bi bi-geo-alt"></i>
+            <h3 class="h6 mt-2">No addresses yet</h3>
+            <p class="small mb-3">Add your home or work address to speed up future service requests.</p>
+            <button type="button" class="btn btn-brand btn-sm" (click)="startAdd()">
+              <i class="bi bi-plus-lg me-1"></i> Add your first address
+            </button>
+          </div>
+        </div>
+      </div>
+    }
+  </div>
+}

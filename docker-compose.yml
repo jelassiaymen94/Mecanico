@@ -1,43 +1,153 @@
+# Mecanico - Docker Compose stack for the marketplace & dispatch scope.
+# Services: MySQL, Keycloak, Mailpit (dev SMTP), Eureka, API Gateway, Marketplace, Dispatch.
+# Usage: docker compose up -d --build   (details in Documentation/docker-keycloak.md)
+name: mecanico
+
 services:
-  db:
-    image: postgres:16-alpine
+
+  mysql:
+    image: mysql:8.4
+    container_name: mecanico-mysql
     restart: unless-stopped
     environment:
-      POSTGRES_USER: ${POSTGRES_USER:-mecanico}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-mecanico}
-      POSTGRES_DB: ${POSTGRES_DB:-mecanico}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-mecanico}
     ports:
-      - "5432:5432"
+      # Host port 3307 avoids clashing with a local MySQL/MariaDB listening on 3306.
+      - "3307:3306"
     volumes:
-      - db-data:/var/lib/postgresql/data
+      - mysql_data:/var/lib/mysql
+      - ./Database/03_mecanico_marketplace_db.sql:/docker-entrypoint-initdb.d/03_mecanico_marketplace_db.sql:ro
+      - ./Database/04_mecanico_dispatch_db.sql:/docker-entrypoint-initdb.d/04_mecanico_dispatch_db.sql:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-mecanico}"]
-      interval: 5s
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u root -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 10s
       timeout: 5s
-      retries: 10
+      retries: 12
+      start_period: 20s
 
-  backend:
-    build: ./backend
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.3.1
+    container_name: mecanico-keycloak
+    restart: unless-stopped
+    command:
+      - start-dev
+      - --import-realm
+      - --http-port=8099
     environment:
-      NODE_ENV: production
-      PORT: 3000
-      CORS_ORIGIN: http://localhost:8080
-      DATABASE_URL: postgresql://${POSTGRES_USER:-mecanico}:${POSTGRES_PASSWORD:-mecanico}@db:5432/${POSTGRES_DB:-mecanico}
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN:-admin}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-admin}
+      # Public URL: must match the token issuer (iss claim) used by the services.
+      KC_HOSTNAME: http://localhost:8099
+      KC_HOSTNAME_STRICT: "false"
+      KC_HTTP_ENABLED: "true"
     ports:
-      - "3000:3000"
-    depends_on:
-      db:
-        condition: service_healthy
+      - "8099:8099"
+    volumes:
+      # Folder containing mecanico-realm.json (imported on first start with --import-realm).
+      - ./docker/keycloak:/opt/keycloak/data/import:ro
+      - keycloak_data:/opt/keycloak/data
 
-  frontend:
-    build:
-      context: ./frontend
-      args:
-        VITE_API_URL: http://localhost:3000/api
+  mailpit:
+    # Local dev SMTP catcher: SMTP on 1025, web inbox on http://localhost:8025
+    image: axllent/mailpit:v1.35
+    container_name: mecanico-mailpit
+    restart: unless-stopped
     ports:
-      - "8080:80"
+      - "1025:1025"
+      - "8025:8025"
+
+  eureka-server:
+    build:
+      context: ./Backend/eureka-server
+    image: mecanico/eureka-server:1.0
+    container_name: mecanico-eureka-server
+    ports:
+      - "8761:8761"
+
+  api-gateway:
+    build:
+      context: ./Backend/api-gateway
+    image: mecanico/api-gateway:1.0
+    container_name: mecanico-api-gateway
     depends_on:
-      - backend
+      - eureka-server
+    environment:
+      EUREKA_URL: http://eureka-server:8761/eureka/
+    ports:
+      - "8084:8084"
+
+  marketplace-service:
+    build:
+      context: ./Backend/marketplace-service
+    image: mecanico/marketplace-service:1.0
+    container_name: mecanico-marketplace-service
+    depends_on:
+      mysql:
+        condition: service_healthy
+      keycloak:
+        condition: service_started
+      eureka-server:
+        condition: service_started
+      mailpit:
+        condition: service_started
+    environment:
+      SERVER_PORT: 8085
+      MARKETPLACE_DB_URL: jdbc:mysql://mysql:3306/mecanico_marketplace_db?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+      MARKETPLACE_DB_USERNAME: root
+      MARKETPLACE_DB_PASSWORD: ${MYSQL_ROOT_PASSWORD:-mecanico}
+      EUREKA_URL: http://eureka-server:8761/eureka/
+      # Issuer checked against the token iss claim (public URL of Keycloak).
+      KEYCLOAK_ISSUER_URI: http://localhost:8099/realms/mecanico
+      # JWKS endpoint reached over the internal Docker network.
+      KEYCLOAK_JWK_SET_URI: http://keycloak:8099/realms/mecanico/protocol/openid-connect/certs
+      KEYCLOAK_CLIENT_ID: mecanico-api
+      # Email confirmations (listing created/updated/deleted) caught by Mailpit.
+      MAIL_ENABLED: "true"
+      MAIL_HOST: mailpit
+      MAIL_PORT: 1025
+      MAIL_SMTP_AUTH: "false"
+      MAIL_SMTP_STARTTLS: "false"
+      MAIL_FROM: no-reply@mecanico.tn
+    ports:
+      - "8085:8085"
+
+  dispatch-service:
+    build:
+      context: ./Backend/dispatch-service
+    image: mecanico/dispatch-service:1.0
+    container_name: mecanico-dispatch-service
+    depends_on:
+      mysql:
+        condition: service_healthy
+      keycloak:
+        condition: service_started
+      eureka-server:
+        condition: service_started
+      mailpit:
+        condition: service_started
+    environment:
+      SERVER_PORT: 8086
+      DISPATCH_DB_URL: jdbc:mysql://mysql:3306/mecanico_dispatch_db?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+      DISPATCH_DB_USERNAME: root
+      DISPATCH_DB_PASSWORD: ${MYSQL_ROOT_PASSWORD:-mecanico}
+      EUREKA_URL: http://eureka-server:8761/eureka/
+      # Issuer checked against the token iss claim (public URL of Keycloak).
+      KEYCLOAK_ISSUER_URI: http://localhost:8099/realms/mecanico
+      # JWKS endpoint reached over the internal Docker network.
+      KEYCLOAK_JWK_SET_URI: http://keycloak:8099/realms/mecanico/protocol/openid-connect/certs
+      KEYCLOAK_CLIENT_ID: mecanico-api
+      # Email confirmation (dispatch request created) caught by Mailpit.
+      MAIL_ENABLED: "true"
+      MAIL_HOST: mailpit
+      MAIL_PORT: 1025
+      MAIL_SMTP_AUTH: "false"
+      MAIL_SMTP_STARTTLS: "false"
+      MAIL_FROM: no-reply@mecanico.tn
+      # Real road routing: OSRM public servers (fallback to straight line if unreachable).
+      DISPATCH_ROUTING_OSRM_URLS: https://router.project-osrm.org,https://routing.openstreetmap.de/routed-car
+    ports:
+      - "8086:8086"
 
 volumes:
-  db-data:
+  mysql_data:
+  keycloak_data:

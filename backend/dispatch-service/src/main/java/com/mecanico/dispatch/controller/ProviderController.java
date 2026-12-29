@@ -4,6 +4,7 @@ import com.mecanico.dispatch.dto.NearbyProviderResponse;
 import com.mecanico.dispatch.dto.PageResponse;
 import com.mecanico.dispatch.dto.ProviderRequest;
 import com.mecanico.dispatch.dto.ProviderResponse;
+import com.mecanico.dispatch.dto.RoutePreviewResponse;
 import com.mecanico.dispatch.entity.ProviderStatus;
 import com.mecanico.dispatch.service.ProviderService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -89,6 +90,18 @@ public class ProviderController {
     @Operation(summary = "Delete a provider")
     public void delete(@PathVariable Long id) {
         providerService.delete(id);
+    }
+
+    @GetMapping("/{id}/route-preview")
+    @ApiResponse(responseCode = "200", description = "Road route preview from the provider to the target point")
+    @ApiResponse(responseCode = "404", description = "Provider not found")
+    @Operation(summary = "Preview the road route a provider would follow to reach a pickup point")
+    public RoutePreviewResponse routePreview(
+            @PathVariable Long id,
+            @RequestParam @DecimalMin("-90.0") @DecimalMax("90.0") double targetLat,
+            @RequestParam @DecimalMin("-180.0") @DecimalMax("180.0") double targetLng
+    ) {
+        return providerService.routePreview(id, targetLat, targetLng);
     }
 
     @GetMapping("/nearby")

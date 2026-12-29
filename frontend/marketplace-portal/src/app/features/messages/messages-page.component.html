@@ -1,0 +1,179 @@
+<section class="messages-page">
+  <div class="container">
+    <header class="page-head">
+      <div>
+        <span class="eyebrow">Messagerie</span>
+        <h1>Messages</h1>
+        <p>Discute en temps réel avec les vendeurs et les acheteurs du marketplace.</p>
+      </div>
+      @if (currentUserEmail()) {
+        <button
+          class="btn btn-secondary"
+          type="button"
+          (click)="refresh()"
+          [disabled]="loadingConversations()"
+        >
+          Actualiser
+        </button>
+      }
+    </header>
+
+    @if (!currentUserEmail()) {
+      <div class="card empty-state">
+        <h2>Connecte-toi pour discuter</h2>
+        <p>
+          Ouvre le menu profil en haut à droite puis « Connexion / Changer de compte » pour choisir
+          un compte de démonstration. La messagerie utilise l'email du compte connecté comme
+          identité.
+        </p>
+      </div>
+    } @else {
+      <div class="chat-layout">
+        <aside class="card conversations-card">
+          <div class="panel-heading">
+            <strong>Conversations</strong>
+            <span class="count-pill">{{ conversations().length }}</span>
+          </div>
+
+          @if (error()) {
+            <div class="alert alert-error compact-alert" role="alert">{{ error() }}</div>
+          }
+
+          @if (loadingConversations()) {
+            <div class="panel-state">
+              <span class="spinner" aria-hidden="true"></span>
+              Chargement des conversations...
+            </div>
+          } @else if (conversations().length === 0) {
+            <div class="panel-state">
+              <p>Aucune conversation pour <strong>{{ currentUserEmail() }}</strong>.</p>
+              <p>
+                Ouvre une annonce et clique sur « Contacter le vendeur » pour démarrer une
+                discussion.
+              </p>
+            </div>
+          } @else {
+            <ul class="conversation-list">
+              @for (conversation of conversations(); track conversation.id) {
+                <li>
+                  <button
+                    type="button"
+                    class="conversation-item"
+                    [class.active]="selectedConversation()?.id === conversation.id"
+                    (click)="selectConversation(conversation)"
+                  >
+                    <span class="conversation-avatar" aria-hidden="true">
+                      {{ conversation.listingTitle.slice(0, 2).toUpperCase() }}
+                    </span>
+                    <span class="conversation-info">
+                      <strong>{{ conversation.listingTitle }}</strong>
+                      <small>avec {{ counterpart(conversation) }}</small>
+                      <small class="preview">
+                        {{ conversation.lastMessage || 'Nouvelle conversation' }}
+                      </small>
+                    </span>
+                    <time>{{ conversation.lastMessageAt | date: 'dd/MM HH:mm' }}</time>
+                  </button>
+                </li>
+              }
+            </ul>
+          }
+        </aside>
+
+        <section class="card chat-card">
+          @if (selectedConversation(); as conversation) {
+            <header class="chat-head">
+              <div>
+                <span class="eyebrow">Annonce #{{ conversation.listingId }}</span>
+                <h2>{{ conversation.listingTitle }}</h2>
+                <p>
+                  Toi : {{ currentUserEmail() }} · {{ counterpartRole(conversation) }} :
+                  {{ counterpart(conversation) }}
+                </p>
+              </div>
+              <div class="chat-head-side">
+                <span
+                  class="socket-pill"
+                  [class.online]="activeSocket()?.status() === 'open'"
+                  [class.connecting]="activeSocket()?.status() === 'connecting'"
+                >
+                  <span class="socket-dot" aria-hidden="true"></span>
+                  @switch (activeSocket()?.status()) {
+                    @case ('open') {
+                      Temps réel connecté
+                    }
+                    @case ('connecting') {
+                      Connexion...
+                    }
+                    @default {
+                      Déconnecté
+                    }
+                  }
+                </span>
+                <a class="btn btn-ghost" [routerLink]="['/marketplace', conversation.listingId]">
+                  Voir l'annonce
+                </a>
+              </div>
+            </header>
+
+            <div class="message-list" #messageList>
+              @if (loadingMessages()) {
+                <div class="panel-state">
+                  <span class="spinner" aria-hidden="true"></span>
+                  Chargement des messages...
+                </div>
+              } @else if (messages().length === 0) {
+                <div class="panel-state">
+                  <p>Aucun message pour le moment. Écris le premier message ci-dessous.</p>
+                </div>
+              } @else {
+                @for (message of messages(); track message.id) {
+                  <article class="message" [class.mine]="isOwnMessage(message)">
+                    <div class="message-meta">
+                      <strong>{{ isOwnMessage(message) ? 'Toi' : message.senderId }}</strong>
+                      <time>{{ message.sentAt | date: 'dd MMM yyyy, HH:mm' }}</time>
+                    </div>
+                    <p class="message-bubble">{{ message.content }}</p>
+                  </article>
+                }
+              }
+            </div>
+
+            <footer class="composer">
+              <textarea
+                rows="2"
+                maxlength="1000"
+                placeholder="Écris ton message... (Entrée pour envoyer, Maj+Entrée pour un retour à la ligne)"
+                aria-label="Message"
+                [ngModel]="draft()"
+                (ngModelChange)="draft.set($event)"
+                (keydown)="onComposerKeydown($event)"
+              ></textarea>
+              <button
+                class="btn btn-primary"
+                type="button"
+                (click)="sendMessage()"
+                [disabled]="!draft().trim() || sending()"
+              >
+                {{ sending() ? 'Envoi...' : 'Envoyer' }}
+              </button>
+            </footer>
+
+            <p class="chat-note">
+              WebSocket natif <code>/ws/chat</code> relayé par la passerelle (port 8084), avec
+              repli REST <code>POST /api/v1/conversations/&#123;id&#125;/messages</code> si le
+              temps réel n'est pas encore connecté. Fil de discussion persistant en base. L'identité
+              vient du compte connecté ; la liaison au JWT Keycloak arrivera en phase 2 de
+              sécurité.
+            </p>
+          } @else {
+            <div class="panel-state chat-placeholder">
+              <h2>Sélectionne une conversation</h2>
+              <p>Choisis une discussion à gauche ou contacte un vendeur depuis une annonce.</p>
+            </div>
+          }
+        </section>
+      </div>
+    }
+  </div>
+</section>

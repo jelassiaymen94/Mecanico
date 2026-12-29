@@ -1,0 +1,259 @@
+<section class="billing-page">
+  <div class="container">
+    <header class="billing-hero">
+      <div class="hero-copy">
+        <h1>Facturation &amp; Paiements</h1>
+        <p>
+          Devis kilométriques, factures officielles PDF, abonnements assistance et suivi des
+          commissions en direct.
+        </p>
+      </div>
+
+      <div class="hero-kpis">
+        <div class="kpi-box">
+          <strong>{{ invoices().length }}</strong>
+          <span>Factures</span>
+        </div>
+        <div class="kpi-box">
+          <strong>{{ pendingCount() }}</strong>
+          <span>En attente</span>
+        </div>
+        <div class="kpi-box">
+          <strong>{{ paidTotal() | number: '1.0-0' }} <small>TND</small></strong>
+          <span>Volume payé</span>
+        </div>
+        <div class="kpi-box is-accent">
+          <strong>{{ activeSubscription()?.plan || 'FREE' }}</strong>
+          <span>{{ activeSubscription()?.discountPercent || 0 }}% remise</span>
+        </div>
+      </div>
+    </header>
+
+    @if (statusMessage()) {
+      <div class="alert-ok">{{ statusMessage() }}</div>
+    }
+    @if (errorMessage()) {
+      <div class="alert-err">{{ errorMessage() }}</div>
+    }
+
+    <div class="billing-tabs" role="tablist">
+      <button type="button" [class.active]="activeTab() === 'invoices'" (click)="activeTab.set('invoices')">
+        Factures &amp; Reçus
+      </button>
+      <button type="button" [class.active]="activeTab() === 'quote'" (click)="activeTab.set('quote')">
+        Simulateur de Devis
+      </button>
+      <button type="button" [class.active]="activeTab() === 'subscriptions'" (click)="activeTab.set('subscriptions')">
+        Abonnements
+      </button>
+      <button type="button" [class.active]="activeTab() === 'revenue'" (click)="activeTab.set('revenue')">
+        Revenus &amp; Commissions
+      </button>
+    </div>
+
+    @if (activeTab() === 'invoices') {
+      <div class="tab-panel">
+        <div class="filter-bar card">
+          <input
+            type="search"
+            [(ngModel)]="searchKeyword"
+            (keyup.enter)="applyInvoiceFilters()"
+            placeholder="Rechercher par ID facture, demande ou prestataire..."
+          />
+          <select [(ngModel)]="statusFilter" (change)="applyInvoiceFilters()">
+            <option value="ALL">Tous les statuts</option>
+            <option value="PENDING">En attente</option>
+            <option value="PAID">Payée</option>
+            <option value="REFUNDED">Remboursée</option>
+            <option value="CANCELLED">Annulée</option>
+          </select>
+          <button type="button" class="btn btn-primary" (click)="applyInvoiceFilters()">Filtrer</button>
+        </div>
+
+        @if (loading()) {
+          <div class="card empty-box">Chargement des factures...</div>
+        } @else if (invoices().length === 0) {
+          <div class="card empty-box">
+            <strong>Aucune facture trouvée</strong>
+            <p>Créez un devis dans le simulateur pour générer votre première facture.</p>
+          </div>
+        } @else {
+          <div class="invoice-grid">
+            @for (inv of invoices(); track inv.id) {
+              <article class="invoice-card card">
+                <div class="inv-top">
+                  <span class="inv-ref">FAC-2026-{{ inv.id.toString().padStart(3, '0') }}</span>
+                  <span class="inv-status" [attr.data-status]="inv.status">{{ statusLabel(inv.status) }}</span>
+                </div>
+                <div class="inv-amount">
+                  <strong>{{ inv.total | number: '1.2-2' }} <small>TND</small></strong>
+                  <span>Demande #{{ inv.requestId }} · Prestataire #{{ inv.providerId }}</span>
+                </div>
+                <div class="inv-breakdown">
+                  <div><span>Sous-total</span><strong>{{ inv.subtotal | number: '1.2-2' }} TND</strong></div>
+                  <div><span>Remise ({{ inv.discountPercent }}%)</span><strong>−{{ inv.discountAmount | number: '1.2-2' }} TND</strong></div>
+                  <div><span>Commission</span><strong>{{ inv.commissionAmount | number: '1.2-2' }} TND</strong></div>
+                </div>
+                <div class="inv-actions">
+                  @if (inv.status === 'PENDING' || inv.status === 'ISSUED') {
+                    <button type="button" class="btn btn-primary btn-sm" (click)="payInvoice(inv)" [disabled]="working()">
+                      Payer
+                    </button>
+                    <button type="button" class="btn btn-ghost btn-sm" (click)="cancelInvoice(inv)" [disabled]="working()">
+                      Annuler
+                    </button>
+                  }
+                  @if (inv.status === 'PAID') {
+                    <button type="button" class="btn btn-secondary btn-sm" (click)="refundInvoice(inv)" [disabled]="working()">
+                      Rembourser
+                    </button>
+                  }
+                  <button type="button" class="btn btn-secondary btn-sm" (click)="downloadPdf(inv.id)">
+                    Reçu PDF
+                  </button>
+                </div>
+              </article>
+            }
+          </div>
+        }
+      </div>
+    }
+
+    @if (activeTab() === 'quote') {
+      <div class="tab-panel quote-layout">
+        <form class="card quote-form" (ngSubmit)="calculateQuote()">
+          <h2>Estimer une intervention</h2>
+          <div class="form-grid">
+            <div class="field">
+              <label>Type de service</label>
+              <select [(ngModel)]="quoteServiceType" name="quoteServiceType">
+                <option value="TOW">Remorquage / Dépanneuse</option>
+                <option value="MECHANIC">Mécanique sur place</option>
+                <option value="FUEL">Panne sèche / Carburant</option>
+                <option value="EV_CHARGING">Recharge VE mobile</option>
+                <option value="PARKING">Assistance stationnement</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>Urgence</label>
+              <select [(ngModel)]="quoteUrgency" name="quoteUrgency">
+                <option value="LOW">Standard</option>
+                <option value="MEDIUM">Prioritaire</option>
+                <option value="HIGH">Urgence absolue</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>Distance ({{ quoteDistanceKm }} km)</label>
+              <input type="range" min="1" max="120" [(ngModel)]="quoteDistanceKm" name="quoteDistanceKm" />
+            </div>
+            <div class="field">
+              <label>Tarif de base (TND)</label>
+              <input type="number" [(ngModel)]="quoteBasePrice" name="quoteBasePrice" min="10" required />
+            </div>
+            <div class="field">
+              <label>Code promo (optionnel)</label>
+              <input [(ngModel)]="quotePromoCode" name="quotePromoCode" placeholder="MECANICO10" />
+            </div>
+            <div class="field">
+              <label>ID Prestataire</label>
+              <input type="number" [(ngModel)]="quoteProviderId" name="quoteProviderId" min="1" />
+            </div>
+          </div>
+          <button type="submit" class="btn btn-primary" [disabled]="working()">Calculer le devis</button>
+        </form>
+
+        <div class="card quote-result">
+          @if (latestQuote(); as q) {
+            <span class="inv-ref">DEVIS #{{ q.id }}</span>
+            <h3>{{ q.estimatedTotal | number: '1.2-2' }} <small>TND</small></h3>
+            <div class="inv-breakdown">
+              <div><span>Base</span><strong>{{ q.basePrice | number: '1.2-2' }} TND</strong></div>
+              <div><span>Distance ({{ q.distanceKm }} km)</span><strong>{{ q.distancePrice | number: '1.2-2' }} TND</strong></div>
+              <div><span>Majoration urgence</span><strong>{{ q.urgencySurcharge | number: '1.2-2' }} TND</strong></div>
+              @if (q.promoDiscount) {
+                <div><span>Code promo</span><strong>−{{ q.promoDiscount | number: '1.2-2' }} TND</strong></div>
+              }
+            </div>
+            <button type="button" class="btn btn-primary" (click)="convertQuoteToInvoice(q)" [disabled]="working()">
+              Générer la facture →
+            </button>
+          } @else {
+            <strong>Simulation instantanée</strong>
+            <p>Ajustez la distance et le niveau d'urgence pour calculer le tarif exact.</p>
+          }
+        </div>
+      </div>
+    }
+
+    @if (activeTab() === 'subscriptions') {
+      <div class="tab-panel plans-grid">
+        <article class="plan-card card" [class.is-current]="(activeSubscription()?.plan || 'FREE') === 'FREE'">
+          <span class="plan-tag">Découverte</span>
+          <h3>FREE</h3>
+          <div class="plan-price">0 <small>TND / mois</small></div>
+          <p>Accès standard au dépannage et aux factures PDF.</p>
+          <button type="button" class="btn btn-secondary" (click)="activatePlan('FREE')" [disabled]="working()">
+            Choisir FREE
+          </button>
+        </article>
+
+        <article class="plan-card card" [class.is-current]="activeSubscription()?.plan === 'SILVER'">
+          <span class="plan-tag">Conducteur</span>
+          <h3>SILVER</h3>
+          <div class="plan-price">29 <small>TND / mois</small></div>
+          <p>5% de remise automatique sur toutes vos factures d'intervention.</p>
+          <button type="button" class="btn btn-primary" (click)="activatePlan('SILVER')" [disabled]="working()">
+            Activer SILVER
+          </button>
+        </article>
+
+        <article class="plan-card card is-gold" [class.is-current]="activeSubscription()?.plan === 'GOLD'">
+          <span class="plan-tag">Passion &amp; Flotte</span>
+          <h3>GOLD</h3>
+          <div class="plan-price">59 <small>TND / mois</small></div>
+          <p>15% de remise immédiate et priorité sur les dépanneuses 24/7.</p>
+          <button type="button" class="btn btn-primary" (click)="activatePlan('GOLD')" [disabled]="working()">
+            Activer GOLD
+          </button>
+        </article>
+      </div>
+    }
+
+    @if (activeTab() === 'revenue') {
+      <div class="tab-panel revenue-grid">
+        @if (stats(); as s) {
+          <div class="card rev-card">
+            <h3>Statistiques globales plateforme</h3>
+            <div class="inv-breakdown">
+              <div><span>Total factures</span><strong>{{ s.totalInvoices }}</strong></div>
+              <div><span>Payées / En attente</span><strong>{{ s.paidCount }} / {{ s.pendingCount }}</strong></div>
+              <div><span>Volume brut</span><strong>{{ s.totalGrossVolume | number: '1.2-2' }} TND</strong></div>
+              <div><span>Commissions (10%)</span><strong>{{ s.totalPlatformCommission | number: '1.2-2' }} TND</strong></div>
+              <div><span>Net prestataires</span><strong>{{ s.totalProviderPayout | number: '1.2-2' }} TND</strong></div>
+            </div>
+          </div>
+        }
+
+        <div class="card rev-card">
+          <div class="rev-head">
+            <h3>Revenus par prestataire</h3>
+            <div class="rev-lookup">
+              <input type="number" [(ngModel)]="revenueProviderId" min="1" />
+              <button type="button" class="btn btn-secondary btn-sm" (click)="loadProviderRevenue()">Charger</button>
+            </div>
+          </div>
+          @if (providerRevenue(); as rev) {
+            <div class="inv-breakdown">
+              <div><span>Factures réglées</span><strong>{{ rev.paidInvoicesCount }}</strong></div>
+              <div><span>Volume brut</span><strong>{{ rev.grossVolume | number: '1.2-2' }} TND</strong></div>
+              <div><span>Commissions déduites</span><strong>−{{ rev.totalCommissions | number: '1.2-2' }} TND</strong></div>
+              <div><span>Net reversé</span><strong>{{ rev.netPayout | number: '1.2-2' }} TND</strong></div>
+            </div>
+          } @else {
+            <p class="muted">Aucune donnée financière pour ce prestataire.</p>
+          }
+        </div>
+      </div>
+    }
+  </div>
+</section>

@@ -21,3 +21,8 @@ eureka:
 app:
   tracking:
     simulation-enabled: false
+  routing:
+    # No external routing call during tests: straight-line DIRECT fallback is used.
+    osrm-base-urls: ""
+  mail:
+    enabled: false

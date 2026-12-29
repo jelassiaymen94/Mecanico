@@ -1,0 +1,113 @@
+{
+  "realm": "mecanico",
+  "enabled": true,
+  "displayName": "Mecanico",
+  "sslRequired": "none",
+  "registrationAllowed": false,
+  "loginWithEmailAllowed": true,
+  "duplicateEmailsAllowed": false,
+  "resetPasswordAllowed": false,
+  "editUsernameAllowed": false,
+  "accessTokenLifespan": 1800,
+  "clients": [
+    {
+      "clientId": "mecanico-api",
+      "name": "Mecanico API",
+      "description": "OAuth2 resource-server client for the marketplace and dispatch microservices",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "secret": "mecanico-api-secret",
+      "bearerOnly": false,
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": true,
+      "serviceAccountsEnabled": true,
+      "fullScopeAllowed": true,
+      "rootUrl": "http://localhost:8084",
+      "baseUrl": "/",
+      "redirectUris": [
+        "http://localhost:8084/*",
+        "http://localhost:4202/*"
+      ],
+      "webOrigins": [
+        "+"
+      ],
+      "defaultClientScopes": [
+        "web-origins",
+        "acr",
+        "profile",
+        "roles",
+        "basic",
+        "email"
+      ],
+      "optionalClientScopes": [
+        "address",
+        "phone",
+        "offline_access"
+      ]
+    }
+  ],
+  "roles": {
+    "client": {
+      "mecanico-api": [
+        {
+          "name": "admin",
+          "description": "Administrator: can read and modify marketplace and dispatch resources",
+          "composite": false,
+          "clientRole": true
+        },
+        {
+          "name": "user",
+          "description": "Standard user: read access",
+          "composite": false,
+          "clientRole": true
+        }
+      ]
+    }
+  },
+  "users": [
+    {
+      "username": "ahmed",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Ahmed",
+      "lastName": "Admin",
+      "email": "ahmed@mecanico.local",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "ahmed",
+          "temporary": false
+        }
+      ],
+      "clientRoles": {
+        "mecanico-api": [
+          "admin"
+        ]
+      },
+      "requiredActions": []
+    },
+    {
+      "username": "amine",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Amine",
+      "lastName": "User",
+      "email": "amine@mecanico.local",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "amine",
+          "temporary": false
+        }
+      ],
+      "clientRoles": {
+        "mecanico-api": [
+          "user"
+        ]
+      },
+      "requiredActions": []
+    }
+  ]
+}

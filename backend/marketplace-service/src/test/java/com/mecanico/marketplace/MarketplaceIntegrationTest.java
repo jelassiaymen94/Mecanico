@@ -176,6 +176,151 @@ class MarketplaceIntegrationTest {
                 .andExpect(jsonPath("$.fieldErrors.price").exists());
     }
 
+    @Test
+    void listingShouldExposeContactEmailAndValidateIt() throws Exception {
+        String listingJson = """
+                {
+                  "sellerId": "seller-mail",
+                  "contactEmail": "seller@mecanico.tn",
+                  "title": "Brake pads",
+                  "description": "Front brake pads, new",
+                  "category": "BRAKES",
+                  "brand": "Bosch",
+                  "condition": "NEW",
+                  "price": 90.00,
+                  "quantity": 4,
+                  "city": "Tunis"
+                }
+                """;
+
+        mockMvc.perform(post("/api/v1/listings")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(listingJson))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.contactEmail").value("seller@mecanico.tn"));
+
+        String invalidEmailJson = """
+                {
+                  "sellerId": "seller-mail",
+                  "contactEmail": "not-an-email",
+                  "title": "Brake pads",
+                  "description": "Front brake pads, new",
+                  "category": "BRAKES",
+                  "condition": "NEW",
+                  "price": 90.00,
+                  "quantity": 4,
+                  "city": "Tunis"
+                }
+                """;
+
+        mockMvc.perform(post("/api/v1/listings")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(invalidEmailJson))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.fieldErrors.contactEmail").exists());
+    }
+
+    @Test
+    void conversationAndMessagesFlow() throws Exception {
+        String listingJson = """
+                {
+                  "sellerId": "seller-chat",
+                  "title": "Chat listing",
+                  "description": "Listing used for the chat integration test",
+                  "category": "ENGINE",
+                  "brand": "Renault",
+                  "condition": "USED",
+                  "price": 500.00,
+                  "quantity": 1,
+                  "city": "Tunis"
+                }
+                """;
+
+        MvcResult listingResult = mockMvc.perform(post("/api/v1/listings")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(listingJson))
+                .andExpect(status().isCreated())
+                .andReturn();
+        long listingId = readId(listingResult);
+
+        String conversationJson = """
+                {"listingId": %d, "buyerId": "buyer-chat"}
+                """.formatted(listingId);
+
+        MvcResult conversationResult = mockMvc.perform(post("/api/v1/conversations")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(conversationJson))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.listingId").value(listingId))
+                .andExpect(jsonPath("$.listingTitle").value("Chat listing"))
+                .andExpect(jsonPath("$.sellerId").value("seller-chat"))
+                .andExpect(jsonPath("$.buyerId").value("buyer-chat"))
+                .andReturn();
+        long conversationId = readId(conversationResult);
+
+        // Reopening the same listing/buyer pair returns the same conversation.
+        mockMvc.perform(post("/api/v1/conversations")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(conversationJson))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.id").value(conversationId));
+
+        // Seller cannot start a conversation on their own listing.
+        mockMvc.perform(post("/api/v1/conversations")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"listingId": %d, "buyerId": "seller-chat"}
+                                """.formatted(listingId)))
+                .andExpect(status().isConflict());
+
+        mockMvc.perform(get("/api/v1/conversations").param("userId", "buyer-chat"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].id").value(conversationId));
+
+        mockMvc.perform(get("/api/v1/conversations").param("userId", "seller-chat"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1));
+
+        mockMvc.perform(post("/api/v1/conversations/{id}/messages", conversationId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"senderId": "buyer-chat", "content": "Bonjour, la piece est disponible ?"}
+                                """))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.conversationId").value(conversationId))
+                .andExpect(jsonPath("$.senderId").value("buyer-chat"))
+                .andExpect(jsonPath("$.content").value("Bonjour, la piece est disponible ?"));
+
+        mockMvc.perform(post("/api/v1/conversations/{id}/messages", conversationId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"senderId": "seller-chat", "content": "Oui, toujours disponible."}
+                                """))
+                .andExpect(status().isCreated());
+
+        // A user outside of the conversation cannot post.
+        mockMvc.perform(post("/api/v1/conversations/{id}/messages", conversationId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"senderId": "intruder", "content": "Hello"}
+                                """))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(get("/api/v1/conversations/{id}/messages", conversationId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(2))
+                .andExpect(jsonPath("$.content[0].content").value("Bonjour, la piece est disponible ?"))
+                .andExpect(jsonPath("$.content[1].content").value("Oui, toujours disponible."));
+
+        mockMvc.perform(get("/api/v1/conversations/{id}", conversationId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.lastMessage").value("Oui, toujours disponible."));
+
+        mockMvc.perform(get("/api/v1/conversations/{id}/messages", 999999L))
+                .andExpect(status().isNotFound());
+    }
+
     private long readId(MvcResult result) throws Exception {
         JsonNode body = objectMapper.readTree(result.getResponse().getContentAsString());
         return body.get("id").asLong();

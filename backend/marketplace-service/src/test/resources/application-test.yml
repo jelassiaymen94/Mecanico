@@ -17,3 +17,7 @@ server:
 eureka:
   client:
     enabled: false
+
+app:
+  mail:
+    enabled: false

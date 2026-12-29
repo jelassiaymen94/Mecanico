@@ -17,6 +17,7 @@ import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -73,6 +74,18 @@ public class ListingController {
     @Operation(summary = "Update a listing")
     public ListingResponse update(@PathVariable Long id, @Valid @RequestBody ListingRequest request) {
         return listingService.update(id, request);
+    }
+
+    @PatchMapping("/{id}/verify")
+    @Operation(summary = "Verify a listing (Admin moderation)")
+    public ListingResponse verify(@PathVariable Long id) {
+        return listingService.updateStatus(id, ListingStatus.VERIFIED);
+    }
+
+    @PatchMapping("/{id}/reject")
+    @Operation(summary = "Reject a listing (Admin moderation)")
+    public ListingResponse reject(@PathVariable Long id) {
+        return listingService.updateStatus(id, ListingStatus.REJECTED);
     }
 
     @DeleteMapping("/{id}")

@@ -21,14 +21,17 @@ import java.util.Locale;
 public class ListingService {
 
     private final ListingRepository listingRepository;
+    private final ListingEmailNotifier listingEmailNotifier;
 
-    public ListingService(ListingRepository listingRepository) {
+    public ListingService(ListingRepository listingRepository, ListingEmailNotifier listingEmailNotifier) {
         this.listingRepository = listingRepository;
+        this.listingEmailNotifier = listingEmailNotifier;
     }
 
     public ListingResponse create(ListingRequest request) {
         Listing listing = new Listing(
                 request.sellerId(),
+                normalizeOptional(request.contactEmail()),
                 request.title(),
                 request.description(),
                 request.category(),
@@ -40,7 +43,9 @@ public class ListingService {
                 request.city()
         );
         listing.setStatus(ListingStatus.PENDING_VERIFICATION);
-        return ListingResponse.from(listingRepository.save(listing));
+        Listing saved = listingRepository.save(listing);
+        listingEmailNotifier.listingCreated(saved);
+        return ListingResponse.from(saved);
     }
 
     @Transactional(readOnly = true)
@@ -91,12 +96,21 @@ public class ListingService {
     public ListingResponse update(Long id, ListingRequest request) {
         Listing listing = findById(id);
         apply(listing, request);
+        Listing saved = listingRepository.save(listing);
+        listingEmailNotifier.listingUpdated(saved);
+        return ListingResponse.from(saved);
+    }
+
+    public ListingResponse updateStatus(Long id, ListingStatus status) {
+        Listing listing = findById(id);
+        listing.setStatus(status);
         return ListingResponse.from(listingRepository.save(listing));
     }
 
     public void delete(Long id) {
         Listing listing = findById(id);
         listingRepository.delete(listing);
+        listingEmailNotifier.listingDeleted(listing);
     }
 
     private Listing findById(Long id) {
@@ -106,6 +120,9 @@ public class ListingService {
 
     private void apply(Listing listing, ListingRequest request) {
         listing.setSellerId(request.sellerId());
+        if (request.contactEmail() != null) {
+            listing.setContactEmail(normalizeOptional(request.contactEmail()));
+        }
         listing.setTitle(request.title());
         listing.setDescription(request.description());
         listing.setCategory(request.category());
@@ -115,5 +132,13 @@ public class ListingService {
         listing.setPrice(request.price());
         listing.setQuantity(request.quantity());
         listing.setCity(request.city());
+    }
+
+    private String normalizeOptional(String value) {
+        if (value == null) {
+            return null;
+        }
+        String trimmed = value.trim();
+        return trimmed.isEmpty() ? null : trimmed;
     }
 }

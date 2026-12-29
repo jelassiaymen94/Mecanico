@@ -1,0 +1,195 @@
+<div class="page-header">
+  <div>
+    <span class="eyebrow">Administration</span>
+    <h1>Reviews &amp; Ratings</h1>
+    <p>Monitor review quality, handle flagged feedback and moderate publication lifecycle.</p>
+  </div>
+  <div class="page-actions">
+    <button type="button" class="btn btn-outline-secondary btn-sm" (click)="load(page()); loadStats()">
+      <i class="bi bi-arrow-clockwise me-1"></i>Refresh
+    </button>
+  </div>
+</div>
+
+@if (stats(); as currentStats) {
+  <div class="row g-3 mb-4">
+    <div class="col-6 col-md-4 col-xl-2">
+      <div class="surface stat-card py-3">
+        <div class="stat-head"><span>Total</span><i class="bi bi-chat-square-text text-primary"></i></div>
+        <div class="stat-value" style="font-size: 1.4rem">{{ currentStats.total }}</div>
+      </div>
+    </div>
+    <div class="col-6 col-md-4 col-xl-2">
+      <div class="surface stat-card py-3">
+        <div class="stat-head"><span>Avg Rating</span><i class="bi bi-star-fill text-warning"></i></div>
+        <div class="stat-value" style="font-size: 1.4rem">{{ averageLabel() }}</div>
+      </div>
+    </div>
+    <div class="col-6 col-md-4 col-xl-2">
+      <div class="surface stat-card py-3">
+        <div class="stat-head"><span>Published</span><i class="bi bi-check-circle text-success"></i></div>
+        <div class="stat-value" style="font-size: 1.4rem">{{ statValue('PUBLISHED') }}</div>
+      </div>
+    </div>
+    <div class="col-6 col-md-4 col-xl-2">
+      <div class="surface stat-card py-3">
+        <div class="stat-head"><span>Pending</span><i class="bi bi-hourglass-split text-info"></i></div>
+        <div class="stat-value" style="font-size: 1.4rem">{{ statValue('PENDING') }}</div>
+      </div>
+    </div>
+    <div class="col-6 col-md-4 col-xl-2">
+      <div class="surface stat-card py-3">
+        <div class="stat-head"><span>Flagged</span><i class="bi bi-flag text-warning"></i></div>
+        <div class="stat-value" style="font-size: 1.4rem">{{ statValue('FLAGGED') }}</div>
+      </div>
+    </div>
+    <div class="col-6 col-md-4 col-xl-2">
+      <div class="surface stat-card py-3">
+        <div class="stat-head"><span>Removed</span><i class="bi bi-trash text-danger"></i></div>
+        <div class="stat-value" style="font-size: 1.4rem">{{ statValue('REMOVED') }}</div>
+      </div>
+    </div>
+  </div>
+}
+
+<div class="surface">
+  <div class="surface-header">
+    <div class="filter-row flex-wrap">
+      @for (f of filters; track f.value) {
+        <button
+          type="button"
+          class="btn btn-sm"
+          [class.btn-brand]="statusFilter() === f.value"
+          [class.btn-outline-secondary]="statusFilter() !== f.value"
+          (click)="setFilter(f.value)"
+        >
+          {{ f.label }}
+        </button>
+      }
+    </div>
+  </div>
+
+  @if (error()) {
+    <div class="alert alert-danger m-3 py-2 px-3 small">{{ error() }}</div>
+  }
+
+  <div class="table-responsive">
+    <table class="table table-app align-middle">
+      <thead>
+        <tr>
+          <th>Request &amp; Actors</th>
+          <th>Rating &amp; Comment</th>
+          <th>Source</th>
+          <th>Status</th>
+          <th class="text-end">Moderation</th>
+        </tr>
+      </thead>
+      <tbody>
+        @if (loading()) {
+          <tr>
+            <td colspan="5" class="text-center text-muted py-4">Loading reviews...</td>
+          </tr>
+        } @else {
+          @for (r of reviews(); track r.id) {
+            <tr>
+              <td>
+                <div class="fw-semibold">Request #{{ r.requestId }}</div>
+                <div class="small text-muted">
+                  Customer #{{ r.customerId }} · Provider #{{ r.providerId }}
+                </div>
+                <div class="small text-muted">{{ r.createdAt | date: 'dd MMM yyyy, HH:mm' }}</div>
+              </td>
+              <td style="max-width: 360px">
+                <div class="text-warning mb-1">
+                  @for (s of starRange; track s) {
+                    <i class="bi me-1" [class.bi-star-fill]="s <= r.stars" [class.bi-star]="s > r.stars"></i>
+                  }
+                  <span class="text-muted small ms-1">({{ r.stars }}/5)</span>
+                </div>
+                <div class="small">{{ r.comment || 'No comment.' }}</div>
+                @if (r.flagReason) {
+                  <div class="small text-danger mt-1">
+                    <strong>Flag reason:</strong> {{ r.flagReason }}
+                  </div>
+                }
+                @if (r.moderationComment) {
+                  <div class="small text-muted mt-1">
+                    <strong>Decision:</strong> {{ r.moderationComment }}
+                  </div>
+                }
+                @if (r.reply) {
+                  <div class="small bg-light border-start border-3 border-danger ps-2 py-1 mt-2">
+                    <strong>Provider reply:</strong> {{ r.reply.message }}
+                  </div>
+                }
+              </td>
+              <td>
+                <span class="badge text-bg-dark">{{ r.source }}</span>
+              </td>
+              <td>
+                <span
+                  class="badge"
+                  [class.text-bg-success]="r.status === 'PUBLISHED'"
+                  [class.text-bg-warning]="r.status === 'PENDING' || r.status === 'FLAGGED'"
+                  [class.text-bg-danger]="r.status === 'REMOVED' || r.status === 'REJECTED'"
+                >
+                  {{ statusLabels[r.status] }}
+                </span>
+              </td>
+              <td class="text-end">
+                <div class="d-inline-flex gap-1 flex-wrap justify-content-end">
+                  @for (next of transitionsFor(r.status); track next) {
+                    <button
+                      type="button"
+                      class="btn btn-sm"
+                      [class.btn-outline-success]="next === 'PUBLISHED'"
+                      [class.btn-outline-warning]="next === 'FLAGGED'"
+                      [class.btn-outline-danger]="next === 'REMOVED' || next === 'REJECTED'"
+                      [disabled]="moderatingId() === r.id"
+                      (click)="moderate(r, next)"
+                    >
+                      {{ statusLabels[next] }}
+                    </button>
+                  }
+                  @if (transitionsFor(r.status).length === 0) {
+                    <span class="small text-muted">Final state</span>
+                  }
+                </div>
+              </td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="5" class="text-center text-muted py-4">No reviews match this filter.</td>
+            </tr>
+          }
+        }
+      </tbody>
+    </table>
+  </div>
+
+  @if (totalPages() > 1) {
+    <div class="d-flex justify-content-between align-items-center p-3 border-top">
+      <span class="small text-muted">
+        Page {{ page() + 1 }} of {{ totalPages() }} ({{ totalElements() }} reviews)
+      </span>
+      <div class="d-flex gap-2">
+        <button
+          type="button"
+          class="btn btn-outline-secondary btn-sm"
+          [disabled]="page() === 0"
+          (click)="load(page() - 1)"
+        >
+          Previous
+        </button>
+        <button
+          type="button"
+          class="btn btn-outline-secondary btn-sm"
+          [disabled]="page() + 1 >= totalPages()"
+          (click)="load(page() + 1)"
+        >
+          Next
+        </button>
+      </div>
+    </div>
+  }
+</div>
