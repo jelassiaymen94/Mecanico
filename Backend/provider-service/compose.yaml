@@ -25,7 +25,7 @@ services:
       EUREKA_SERVER_URL: ${EUREKA_SERVER_URL:-http://host.docker.internal:8761/eureka/}
       EUREKA_INSTANCE_IP_ADDRESS: 127.0.0.1
       EUREKA_INSTANCE_NON_SECURE_PORT: ${PROVIDER_PORT:-18088}
-      ORS_API_KEY: "${ORS_API_KEY:-}"
+      ORS_API_KEY: "${eyJvcmciOiI1YjNjZTM1OTc4NTExMTAwMDFjZjYyNDgiLCJpZCI6IjM5NmEwM2VjYjkyMzQ1MTNhNTk5MDgzZjE1OWMwNmE0IiwiaCI6Im11cm11cjY0In0=:-}"
       ORS_BASE_URL: "${ORS_BASE_URL:-https://api.heigit.org}"
       OPEN_METEO_BASE_URL: "${OPEN_METEO_BASE_URL:-https://api.open-meteo.com}"
       JWT_SECRET:
