@@ -1,0 +1,448 @@
+<section class="providers-page">
+  <div class="container">
+    <header class="prov-hero">
+      <img class="hero-bg" src="/workshop-showcase.jpg" alt="" aria-hidden="true" />
+      <div class="hero-scrim" aria-hidden="true"></div>
+      <div class="hero-inner">
+        <div class="hero-copy">
+          <h1>Une aide fiable, quelle que soit la panne.</h1>
+          <p>
+            Comparez les garages, dépanneurs, bornes de recharge et stations mobiles près de chez
+            vous et trouvez rapidement la bonne assistance.
+          </p>
+        </div>
+        <div class="hero-kpis">
+          <div class="kpi-box">
+            <strong>{{ rawProviders().length }}</strong>
+            <span>Prestataires</span>
+          </div>
+          <div class="kpi-box">
+            <strong>{{ availableCount() }}</strong>
+            <span>Disponibles</span>
+          </div>
+          <div class="kpi-box">
+            <strong>{{ avgRating() === null ? '—' : avgRating() + ' ★' }}</strong>
+            <span>Note réseau</span>
+          </div>
+          <button type="button" class="btn btn-secondary" (click)="locateMe()" [disabled]="isLocating()">
+            {{ isLocating() ? 'Localisation…' : 'Près de moi' }}
+          </button>
+          @if (canCreateProvider()) {
+            <button type="button" class="btn btn-primary" (click)="showCreateModal.set(true)">+ Nouveau prestataire</button>
+          } @else if (!auth.user()) {
+            <a class="btn btn-primary" routerLink="/profile" [queryParams]="{ mode: 'register', returnTo: 'providers' }">Créer un compte Client</a>
+          }
+        </div>
+      </div>
+    </header>
+
+    @if (statusMessage()) {
+      <div class="alert-ok" role="status">{{ statusMessage() }}</div>
+    }
+    @if (errorMessage() || geoError()) {
+      <div class="alert-err" role="alert">{{ errorMessage() || geoError() }}</div>
+    }
+
+    <details class="quote-panel" open>
+      <summary>Comparer les prestations disponibles</summary>
+      <form #quoteForm="ngForm" (ngSubmit)="compare()" class="quote-form">
+        <label>Prestation<select name="service" [(ngModel)]="quoteType" (ngModelChange)="invalidateComparison()">@for (type of serviceTypes; track type) {<option [value]="type">{{ serviceLabels[type] }}</option>}</select></label>
+        <label>Date et heure de Tunis<input required type="datetime-local" name="at" [(ngModel)]="quoteAt" (ngModelChange)="invalidateComparison()"></label>
+        <label>Latitude<input required type="number" min="-90" max="90" step="any" name="lat" [(ngModel)]="quoteLat" (ngModelChange)="invalidateComparison()" placeholder="36.8065"></label>
+        <label>Longitude<input required type="number" min="-180" max="180" step="any" name="lng" [(ngModel)]="quoteLng" (ngModelChange)="invalidateComparison()" placeholder="10.1815"></label>
+        <label>Rayon<select name="radius" [(ngModel)]="quoteRadiusKm" (ngModelChange)="invalidateComparison()">
+          <option [ngValue]="10">10 km</option>
+          <option [ngValue]="25">25 km</option>
+          <option [ngValue]="60">60 km</option>
+        </select></label>
+        <button type="button" class="btn btn-secondary" (click)="useQuoteLocation(35.8256, 10.63699)">Centre de Sousse</button>
+        <button class="btn btn-primary" [disabled]="quoteForm.invalid || comparing()">Comparer à {{ quoteRadiusKm }} km</button>
+      </form>
+      <div aria-live="polite">
+        @if (interventionWeather(); as forecast) {
+          <aside class="quote-weather" aria-label="Météo au lieu de l’intervention">
+            <div class="quote-weather-details">
+              <small>Météo au lieu de l’intervention · {{ forecast.forecastAt.slice(11, 16) }} (Tunis)</small>
+              <strong>{{ forecast.condition }}</strong>
+              @if (forecast.temperatureCelsius !== null || forecast.precipitationProbability !== null) {
+              <span>
+                @if (forecast.temperatureCelsius !== null) {
+                  {{ forecast.temperatureCelsius | number:'1.0-1' }} °C
+                }
+                @if (forecast.precipitationProbability !== null) {
+                  @if (forecast.temperatureCelsius !== null) { · }
+                  Probabilité de précipitations {{ forecast.precipitationProbability }} %
+                }
+              </span>
+              }
+            </div>
+            <a href="https://open-meteo.com/">Données Open-Meteo</a>
+          </aside>
+        } @else if (weatherMessage()) {
+          <small class="quote-weather-message">{{ weatherMessage() }}</small>
+        }
+      </div>
+      <p aria-live="polite">{{ quoteMessage() }}</p>
+      @if (hasTravelTime() && quotes().length > 1) {
+        <label class="quote-sort">
+          Trier par
+          <select [ngModel]="quoteSort()" (ngModelChange)="quoteSort.set($event)">
+            <option value="PRICE">Prix estimé</option>
+            <option value="TIME">Temps de trajet</option>
+          </select>
+        </label>
+      }
+      @for (q of sortedQuotes(); track q.offerId) {
+        <article class="quote-row">
+          <div class="quote-details">
+            <button type="button" class="btn btn-secondary" (click)="openQuotedProvider(q.providerId)">{{ q.name }}</button>
+            <small>{{ serviceLabels[q.serviceType] }}</small>
+          </div>
+          <div class="quote-details">
+            @if (q.distanceType === 'ROAD' && q.travelTimeMinutes != null) {
+              <span>{{ q.distanceKm | number:'1.0-2' }} km par la route · {{ q.travelTimeMinutes }} min de conduite estimées</span>
+            } @else {
+              <span>{{ q.distanceKm | number:'1.0-2' }} km à vol d’oiseau · Temps de trajet indisponible</span>
+            }
+            <small>{{ q.basePrice | number:'1.2-2' }} DT de forfait + {{ q.distanceKm | number:'1.0-2' }} km × {{ q.pricePerKm | number:'1.2-2' }} DT/km</small>
+          </div>
+          <strong>{{ q.total | number:'1.2-2' }} DT</strong>
+        </article>
+      }
+      @if (hasTravelTime()) {
+        <small class="quote-attribution">Itinéraires par <a href="https://openrouteservice.org/">openrouteservice</a> · © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a></small>
+      }
+    </details>
+
+    @if (!showCatalog()) {
+      <button type="button" class="btn btn-secondary" (click)="showCatalog.set(true)">Afficher le catalogue complet</button>
+    } @else {
+    <h2>Catalogue des prestataires</h2>
+    <div class="type-rail" role="tablist" aria-label="Filtrer par spécialité">
+      <button type="button" class="cat-pill" [class.active]="selectedType() === ''" (click)="selectType('')">
+        Toutes
+      </button>
+      @for (t of providerTypes; track t) {
+        <button type="button" class="cat-pill" [class.active]="selectedType() === t" (click)="selectType(t)">
+          {{ typeLabels[t] }}
+        </button>
+      }
+    </div>
+
+    <div class="filter-bar card">
+      <input
+        type="search"
+        [(ngModel)]="searchQuery"
+        (keyup.enter)="loadProviders()"
+        placeholder="Rechercher un garage, une spécialité..."
+      />
+      <input
+        [(ngModel)]="cityFilter"
+        (keyup.enter)="loadProviders()"
+        placeholder="Ville (Tunis, La Marsa, Sousse...)"
+      />
+      <select [ngModel]="minRating()" (ngModelChange)="minRating.set(+$event)">
+        <option [value]="0">Toutes les notes</option>
+        <option [value]="4">4 ★ et plus</option>
+        <option [value]="4.5">4,5 ★ et plus</option>
+      </select>
+      <select [ngModel]="maxPrice()" (ngModelChange)="maxPrice.set($event ? +$event : null)">
+        <option [ngValue]="null">Tous budgets</option>
+        <option [ngValue]="50">≤ 50 TND</option>
+        <option [ngValue]="100">≤ 100 TND</option>
+        <option [ngValue]="200">≤ 200 TND</option>
+      </select>
+      @if (currentLat() !== null) {
+        <select [ngModel]="nearbyRadiusKm()" (ngModelChange)="nearbyRadiusKm.set(+$event)">
+          <option [value]="10">Rayon 10 km</option>
+          <option [value]="25">Rayon 25 km</option>
+          <option [value]="60">Rayon 60 km</option>
+        </select>
+      }
+      <select [ngModel]="sortBy()" (ngModelChange)="sortBy.set($event)">
+        <option value="RELEVANCE">Pertinence</option>
+        @if (currentLat() !== null) {
+          <option value="DISTANCE">Distance</option>
+        }
+        <option value="RATING">Meilleure note</option>
+        <option value="PRICE_ASC">Prix croissant</option>
+        <option value="PRICE_DESC">Prix décroissant</option>
+      </select>
+      <button
+        type="button"
+        class="btn btn-secondary"
+        [class.is-active-filter]="onlyAvailable()"
+        (click)="toggleAvailableFilter()"
+      >
+        {{ onlyAvailable() ? 'Disponibles ✓' : 'Tous' }}
+      </button>
+      <button type="button" class="btn btn-primary" (click)="loadProviders()">Rechercher</button>
+      <button type="button" class="btn btn-ghost" (click)="resetFilters()">Effacer</button>
+    </div>
+
+    <div class="results-line">
+      <strong>{{ providers().length }} prestataire(s) trouvé(s)</strong>
+      @if (currentLat() !== null) {
+        <span>· Trié par proximité GPS</span>
+      }
+    </div>
+
+    @if (loading()) {
+      <div class="card empty-box">Chargement du catalogue prestataires...</div>
+    } @else if (providers().length === 0) {
+      <div class="card empty-box">
+        <strong>Aucun prestataire trouvé</strong>
+        <p>Modifiez vos filtres ou réinitialisez la recherche.</p>
+        <button type="button" class="btn btn-primary" (click)="resetFilters()">Voir tous les prestataires</button>
+      </div>
+    } @else {
+      <div class="provider-list">
+        @for (p of providers(); track p.id) {
+          <article class="prov-card card">
+            <div class="prov-cover">
+              <img [src]="getProviderImage(p.type)" [alt]="p.name" loading="lazy" />
+              <div class="prov-cover-scrim" aria-hidden="true"></div>
+              <div class="prov-head">
+                <span class="prov-type">{{ typeLabels[p.type] }}</span>
+                <span class="avail-pill" [class.is-on]="p.status === 'ACTIVE' && p.available">
+                  {{ p.status === 'ACTIVE' && p.available ? 'Disponible' : 'Indisponible' }}
+                </span>
+              </div>
+            </div>
+
+            <div class="prov-body">
+              <h3>{{ p.name }}</h3>
+              <p class="prov-desc">{{ p.description || 'Atelier partenaire Mecanico.' }}</p>
+
+              @let offers = activeOffers(p);
+              @if (offers.length) {
+                <div class="svc-tags">
+                  @for (s of offers.slice(0, 2); track s.id) {
+                    <span class="svc-tag">{{ serviceLabels[s.serviceType] || s.serviceType }}</span>
+                  }
+                  @if (offers.length > 2) {
+                    <span class="svc-tag svc-tag--more">+{{ offers.length - 2 }}</span>
+                  }
+                </div>
+              }
+
+              <div class="prov-meta">
+                <span>
+                  {{ p.city || 'Tunisie' }}
+                  @if (getDistanceKm(p); as dist) {
+                    · <strong>{{ dist | number: '1.1-1' }} km</strong>
+                  }
+                </span>
+                <strong>{{ (p.ratingAvg || 0) | number: '1.1-1' }} ★ ({{ p.ratingCount || 0 }})</strong>
+              </div>
+
+              <div class="prov-trust">
+                <span>{{ p.city }}</span>
+                <span>Direct</span>
+              </div>
+
+              <div class="prov-foot">
+                @let price = catalogPrice(p);
+                @if (price !== null) {
+                  <span class="prov-price">Dès {{ price | number: '1.0-2' }} TND</span>
+                }
+                <button type="button" class="btn btn-secondary btn-sm" (click)="openProvider(p)">
+                  Prestations &amp; horaires →
+                </button>
+              </div>
+            </div>
+          </article>
+        }
+      </div>
+    }
+    }
+  </div>
+</section>
+
+@if (selectedProvider(); as sp) {
+  @let manager = canManage(sp);
+  <div class="mc-modal-backdrop" (click)="selectedProvider.set(null)">
+    <div class="mc-modal prov-modal" (click)="$event.stopPropagation()" role="dialog" aria-modal="true" aria-labelledby="provider-detail-name">
+      <div class="mc-modal-head">
+        <div>
+          <strong id="provider-detail-name">{{ sp.name }}</strong>
+          <small>{{ typeLabels[sp.type] }} · {{ sp.city }}</small>
+        </div>
+        <button type="button" class="mc-modal-close" aria-label="Fermer la fiche" (click)="selectedProvider.set(null)">×</button>
+      </div>
+
+      <div class="mc-modal-body prov-detail-body">
+        @if (manager && errorMessage()) {
+          <p class="alert-err" role="alert">{{ errorMessage() }}</p>
+        }
+        <div class="detail-top-bar">
+          @if (openStatus(); as currentStatus) {
+            <span class="open-chip" [class.is-open]="currentStatus.openNow">{{ currentStatus.message }}</span>
+          }
+          @if (manager) {
+          <div class="closure-controls"><label>Fermeture exceptionnelle <input type="date" [(ngModel)]="closureDate"></label>
+          <button type="button" [disabled]="!closureDate || saving()" (click)="changeClosure(sp,true)">Fermer ce jour</button>
+          <button type="button" [disabled]="!closureDate || saving()" (click)="changeClosure(sp,false)">Lever la fermeture</button></div>
+          <button type="button" class="btn btn-secondary btn-sm" [disabled]="sp.status !== 'ACTIVE' || saving()" (click)="toggleAvailability(sp)">
+            {{ sp.available ? 'Indiquer indisponible' : 'Indiquer disponible' }}
+          </button>
+          }
+        </div>
+
+        @if (sp.address) { <p>{{ sp.address }}</p> }
+
+        @let offers = manager ? providerServices() : publicOffers();
+        <h4>Prestations proposées ({{ offers.length }})</h4>
+        <div class="svc-list">
+          @for (s of offers; track s.id) {
+            <div class="svc-row">
+              <strong>{{ serviceLabels[s.serviceType] || s.serviceType }}</strong>
+              @if (manager && !sp.supportedServiceTypes?.includes(s.serviceType)) {
+                <small>Prestation incompatible avec cette catégorie</small>
+                @if (s.active) {
+                  <button type="button" [disabled]="saving()" (click)="deactivateOffer(sp, s)">Désactiver</button>
+                }
+              } @else if (manager) {
+              <details><summary>Tarif · {{ s.basePrice }} TND</summary>
+                <form class="quote-form" #priceForm="ngForm" (ngSubmit)="saveDetails(sp,s)">
+                  <label>Forfait (TND)<input required type="number" min="0" step="0.01" name="base" [(ngModel)]="s.basePrice"></label>
+                  <label>TND/km<input type="number" min="0" step="0.01" name="km" [(ngModel)]="s.pricePerKm"></label>
+                  <button [disabled]="priceForm.invalid || saving()">Enregistrer le tarif</button>
+                </form></details>
+              } @else {
+                <span>
+                  @if (s.basePrice != null) {
+                    {{ s.basePrice | number:'1.2-2' }} DT
+                    @if (s.pricePerKm) { + {{ s.pricePerKm | number:'1.2-2' }} DT/km }
+                  } @else { Tarif sur demande }
+                </span>
+              }
+            </div>
+          } @empty {
+            <p>Aucune prestation publiée pour ce prestataire.</p>
+          }
+        </div>
+
+        @if (manager && sp.supportedServiceTypes?.length) {
+        <form class="add-svc-form" #offerForm="ngForm" (ngSubmit)="addServiceToSelected()">
+          <select [(ngModel)]="addSvcType" name="addSvcType" required aria-label="Prestation à ajouter">
+            <option value="">Choisir une prestation</option>
+            @for (st of sp.supportedServiceTypes; track st) {
+              <option [value]="st">{{ serviceLabels[st] }}</option>
+            }
+          </select>
+          <input type="number" [(ngModel)]="addSvcBasePrice" name="addSvcBasePrice" placeholder="Prix TND" min="0" step="0.01" required />
+          <button type="submit" class="btn btn-primary btn-sm" [disabled]="saving() || offerForm.invalid">+ Prestation</button>
+        </form>
+        }
+
+        @if (providerSlots().length > 0) {
+          <h4>Horaires hebdomadaires</h4>
+          <div class="slots-grid">
+            @for (sl of providerSlots(); track sl.id) {
+              <div class="slot-chip">
+                <strong>{{ dayNames[sl.dayOfWeek] }}</strong>
+                @let hours = sl.available24h ? '24 h/24' : (sl.openTime && sl.closeTime ? sl.openTime.slice(0, 5) + ' – ' + sl.closeTime.slice(0, 5) : 'Horaires flexibles');
+                @if (manager) {
+                <details><summary>{{ hours }}</summary>
+                  <form class="quote-form" #hoursForm="ngForm" (ngSubmit)="saveDetails(sp,sl)">
+                    <label><input type="checkbox" name="full" [(ngModel)]="sl.available24h">Ouvert 24 h</label>
+                    @if (!sl.available24h) {
+                      <label>Ouverture<input required type="time" name="start" [(ngModel)]="sl.openTime"></label>
+                      <label>Fermeture<input required type="time" name="end" [(ngModel)]="sl.closeTime"></label>
+                    }
+                    <button [disabled]="hoursForm.invalid || saving()">Enregistrer les horaires</button>
+                  </form></details>
+                } @else {
+                  <span>{{ hours }}</span>
+                }
+              </div>
+            }
+          </div>
+        }
+
+        <div class="modal-cta-row">
+          @if (sp.phone) {
+            <a class="btn btn-secondary btn-sm" [href]="'tel:' + sp.phone">Appeler {{ sp.phone }}</a>
+          }
+          @if (isClient()) {
+            <a class="btn btn-primary btn-sm" routerLink="/dispatch" (click)="selectedProvider.set(null)">Ouvrir l’espace Dépannage</a>
+          } @else if (!auth.user()) {
+            <a class="btn btn-primary btn-sm" routerLink="/profile"
+              [queryParams]="{ mode: 'login', returnTo: 'providers' }">Se connecter pour demander un dépannage</a>
+          }
+        </div>
+      </div>
+    </div>
+  </div>
+}
+
+@if (showCreateModal() && canCreateProvider()) {
+  <div class="mc-modal-backdrop" (click)="showCreateModal.set(false)">
+    <div class="mc-modal prov-modal" (click)="$event.stopPropagation()">
+      <div class="mc-modal-head">
+        <div>
+          <strong>Enregistrer un prestataire</strong>
+          <small>Ajoutez un garage, dépanneur ou borne de recharge.</small>
+        </div>
+        <button type="button" class="mc-modal-close" (click)="showCreateModal.set(false)">×</button>
+      </div>
+      <form class="mc-modal-body create-form" (ngSubmit)="createProvider()">
+        <div class="form-row">
+          <div class="field">
+            <label>Nom du prestataire</label>
+            <input [(ngModel)]="newName" name="newName" placeholder="Atelier Carbone Lac" required />
+          </div>
+          <div class="field">
+            <label>Catégorie</label>
+            <select [(ngModel)]="newType" name="newType">
+              @for (t of providerTypes; track t) {
+                <option [value]="t">{{ typeLabels[t] }}</option>
+              }
+            </select>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="field">
+            <label>Ville</label>
+            <input [(ngModel)]="newCity" name="newCity" required />
+          </div>
+          <div class="field">
+            <label>Email</label>
+            <input type="email" [(ngModel)]="newEmail" name="newEmail" placeholder="contact@garage.tn" />
+          </div>
+          <div class="field">
+            <label>Téléphone</label>
+            <input [(ngModel)]="newPhone" name="newPhone" />
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="field">
+            <label>Latitude</label>
+            <input type="number" step="0.0001" [(ngModel)]="newLatitude" name="newLatitude" />
+          </div>
+          <div class="field">
+            <label>Longitude</label>
+            <input type="number" step="0.0001" [(ngModel)]="newLongitude" name="newLongitude" />
+          </div>
+          <div class="field">
+            <label>Tarif de départ (TND)</label>
+            <input type="number" [(ngModel)]="newPrice" name="newPrice" />
+          </div>
+        </div>
+        <div class="field">
+          <label>Adresse</label>
+          <input [(ngModel)]="newAddress" name="newAddress" placeholder="Rue du Lac..." />
+        </div>
+        <div class="field">
+          <label>Description</label>
+          <input [(ngModel)]="newDescription" name="newDescription" placeholder="Spécialités..." />
+        </div>
+        <div class="modal-cta-row">
+          <button type="button" class="btn btn-ghost" (click)="showCreateModal.set(false)">Annuler</button>
+          <button type="submit" class="btn btn-primary" [disabled]="saving()">Enregistrer</button>
+        </div>
+      </form>
+    </div>
+  </div>
+}

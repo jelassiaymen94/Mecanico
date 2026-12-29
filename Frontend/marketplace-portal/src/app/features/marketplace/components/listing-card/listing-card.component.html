@@ -1,0 +1,122 @@
+<article class="listing-card" [class.is-list]="viewMode() === 'list'">
+  <div class="card-visual" [attr.data-category]="listing().category">
+    <div class="visual-pattern" aria-hidden="true"></div>
+    <div class="visual-top">
+      <span class="category-pill">
+        @switch (listing().category) {
+          @case ('BRAKES') {
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="12" cy="12" r="9" />
+              <circle cx="12" cy="12" r="3" />
+              <path d="M12 3v3M12 18v3M3 12h3M18 12h3" />
+            </svg>
+          }
+          @case ('ENGINE') {
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M4 10h3l2-3h6l2 3h3v7h-3l-2 2H9l-2-2H4z" />
+              <path d="M9 7V4h6v3" />
+            </svg>
+          }
+          @case ('TIRES') {
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="12" cy="12" r="9" />
+              <circle cx="12" cy="12" r="4" />
+            </svg>
+          }
+          @case ('ELECTRICAL') {
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2">
+              <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
+            </svg>
+          }
+          @default {
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z" />
+            </svg>
+          }
+        }
+        {{ categoryLabel() }}
+      </span>
+
+      <div class="visual-actions">
+        <button
+          type="button"
+          class="icon-action"
+          [class.is-active]="isFavorite()"
+          (click)="onFav($event)"
+          [attr.aria-label]="isFavorite() ? 'Retirer des favoris' : 'Ajouter aux favoris'"
+          title="Favori"
+        >
+          <svg viewBox="0 0 24 24" width="16" height="16" [attr.fill]="isFavorite() ? 'currentColor' : 'none'" stroke="currentColor" stroke-width="2">
+            <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
+          </svg>
+        </button>
+        <button
+          type="button"
+          class="icon-action"
+          (click)="onQuickView($event)"
+          aria-label="Aperçu rapide"
+          title="Aperçu rapide"
+        >
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+            <circle cx="12" cy="12" r="3" />
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <div class="visual-bottom">
+      <app-status-badge [status]="listing().status" />
+      <span class="condition-chip" [class.is-new]="listing().condition === 'NEW'">
+        {{ conditionLabel() }}
+      </span>
+    </div>
+  </div>
+
+  <div class="card-content">
+    <div class="card-body">
+      <h3>
+        <a [routerLink]="['/marketplace', listing().id]">{{ listing().title }}</a>
+      </h3>
+      <p class="meta">
+        <strong>{{ listing().brand || 'OEM Universel' }}</strong>
+        @if (listing().compatibleModels) {
+          <span class="dot">·</span> {{ listing().compatibleModels }}
+        }
+      </p>
+      <p class="description">{{ listing().description }}</p>
+    </div>
+
+    <div class="card-telemetry">
+      <div class="stock-wrap">
+        <div class="stock-labels">
+          <span>{{ listing().city }}</span>
+          <span>{{ listing().quantity }} en stock</span>
+        </div>
+        <div class="stock-bar">
+          <div class="stock-fill" [style.width.%]="stockPercent()"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card-footer">
+      <div class="price-block">
+        <span class="price">{{ listing().price | number: '1.0-0' }} <small>TND</small></span>
+        <span class="seller">Vendeur {{ listing().sellerId }}</span>
+      </div>
+      <div class="footer-btns">
+        <button
+          type="button"
+          class="btn-cart"
+          [class.in-cart]="inCart()"
+          (click)="onAddCart($event)"
+        >
+          {{ inCart() ? 'Ajouté ✓' : '+ Panier' }}
+        </button>
+        <a class="card-link" [routerLink]="['/marketplace', listing().id]">
+          Détails <span aria-hidden="true">→</span>
+        </a>
+      </div>
+    </div>
+  </div>
+</article>

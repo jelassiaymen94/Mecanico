@@ -1,0 +1,42 @@
+{
+  "info": {
+    "name": "Mecanico · Provider",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "gateway",
+      "value": "http://localhost:8084"
+    }
+  ],
+  "item": [
+    {
+      "name": "Catalogue",
+      "request": {
+        "method": "GET",
+        "url": "{{gateway}}/api/providers"
+      }
+    },
+    {
+      "name": "Comparer les remorquages disponibles à Sousse",
+      "request": {
+        "method": "GET",
+        "url": "{{gateway}}/api/providers/quotes?service=TOWING_LOCAL&lat=35.8256&lng=10.63699&radiusKm=60&at=2027-01-05T20:00"
+      }
+    },
+    {
+      "name": "Tester une latitude invalide (400)",
+      "request": {
+        "method": "GET",
+        "url": "{{gateway}}/api/providers/quotes?service=TOWING_LOCAL&lat=91&lng=10&at=2027-01-05T20:00"
+      }
+    },
+    {
+      "name": "Schéma OpenAPI",
+      "request": {
+        "method": "GET",
+        "url": "{{gateway}}/api/providers/docs/schema"
+      }
+    }
+  ]
+}

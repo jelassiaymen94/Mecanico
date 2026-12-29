@@ -1,0 +1,56 @@
+name: mecanico-provider
+services:
+  db:
+    image: mysql:8.4
+    environment:
+      MYSQL_DATABASE: mecanico_provider_db
+      MYSQL_USER: provider
+      MYSQL_PASSWORD: ${PROVIDER_DB_PASSWORD:-provider-demo}
+      MYSQL_RANDOM_ROOT_PASSWORD: "yes"
+    volumes:
+      - provider-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 5s
+      timeout: 4s
+      retries: 30
+  provider:
+    build: .
+    image: mecanico-provider:1.0.0
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mysql://db:3306/mecanico_provider_db?allowPublicKeyRetrieval=true&useSSL=false
+      SPRING_DATASOURCE_USERNAME: provider
+      SPRING_DATASOURCE_PASSWORD: ${PROVIDER_DB_PASSWORD:-provider-demo}
+      EUREKA_CLIENT_ENABLED: ${PROVIDER_DISCOVERY:-false}
+      EUREKA_SERVER_URL: ${EUREKA_SERVER_URL:-http://host.docker.internal:8761/eureka/}
+      EUREKA_INSTANCE_IP_ADDRESS: 127.0.0.1
+      EUREKA_INSTANCE_NON_SECURE_PORT: ${PROVIDER_PORT:-18088}
+      ORS_API_KEY: "${ORS_API_KEY:-}"
+      ORS_BASE_URL: "${ORS_BASE_URL:-https://api.heigit.org}"
+      OPEN_METEO_BASE_URL: "${OPEN_METEO_BASE_URL:-https://api.open-meteo.com}"
+      JWT_SECRET:
+    ports:
+      - "127.0.0.1:${PROVIDER_PORT:-18088}:8088"
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/localhost/8088; echo -en \"GET /actuator/health HTTP/1.0\r\n\r\n\" >&3; head -1 <&3 | grep -q 200'"]
+      interval: 15s
+      timeout: 5s
+      retries: 12
+  prometheus:
+    image: prom/prometheus:v3.2.1
+    profiles: [monitoring]
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+  grafana:
+    image: grafana/grafana:11.6.0
+    profiles: [monitoring]
+    ports: ["127.0.0.1:13000:3000"]
+    volumes:
+      - ./monitoring/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/dashboards:/var/lib/grafana/dashboards:ro
+
+volumes:
+  provider-data:

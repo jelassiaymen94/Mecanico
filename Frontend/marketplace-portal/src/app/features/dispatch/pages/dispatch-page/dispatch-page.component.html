@@ -1,0 +1,250 @@
+<section class="dispatch-page">
+  <div class="container">
+    <header class="page-hero">
+      <img class="hero-bg" src="/roadside-assistance.jpg" alt="" aria-hidden="true" />
+      <div class="hero-scrim" aria-hidden="true"></div>
+      <div class="hero-copy">
+        <h1>Une panne ? Un dépanneur arrive.</h1>
+        <p>
+          Décris ton problème, choisis un prestataire certifié et suis son trajet en direct sur la carte.
+        </p>
+      </div>
+      <span class="demo-pill"><span class="live-dot"></span> Assistance GPS active</span>
+    </header>
+
+    <div class="dispatch-layout">
+      <div class="left-column">
+        @if (phase() === 'idle') {
+          <app-dispatch-request-form (requestSubmitted)="handleRequest($event)" />
+        }
+
+        @if (error()) {
+          <div class="alert alert-error" role="alert">{{ error() }}</div>
+        }
+
+        @if (phase() === 'searching') {
+          <div class="card searching-card" role="status">
+            <svg class="mc-car-svg" style="width: 150px; height: 48px" viewBox="0 0 200 64" fill="none" aria-hidden="true">
+              <line class="mc-road-line" x1="8" y1="56" x2="192" y2="56" stroke="rgba(20,20,20,0.22)" stroke-width="2" stroke-dasharray="10 8" />
+              <g class="mc-car-body">
+                <rect x="26" y="34" width="84" height="12" rx="2" fill="#141414" />
+                <path d="M110 22 L148 22 L166 34 L166 46 L110 46 Z" fill="#E03E36" />
+                <rect x="126" y="25" width="22" height="9" rx="1.5" fill="rgba(255,255,255,0.85)" />
+                <rect class="mc-beacon" x="122" y="15" width="12" height="6" rx="2" fill="#f59e0b" />
+                <path d="M36 34 L72 20 L78 24 L46 34 Z" fill="#52525b" />
+              </g>
+              <g class="mc-wheel">
+                <circle cx="54" cy="48" r="8" fill="#141414" stroke="#E03E36" stroke-width="2" />
+                <line x1="54" y1="42" x2="54" y2="54" stroke="#fff" stroke-width="1.4" />
+              </g>
+              <g class="mc-wheel">
+                <circle cx="144" cy="48" r="8" fill="#141414" stroke="#E03E36" stroke-width="2" />
+                <line x1="144" y1="42" x2="144" y2="54" stroke="#fff" stroke-width="1.4" />
+              </g>
+            </svg>
+            <div>
+              <strong>Recherche de dépanneurs autour de vous...</strong>
+              <p>Le service de dispatch localise les dépanneuses disponibles.</p>
+            </div>
+          </div>
+        }
+
+        @if (phase() === 'providers') {
+          <section class="results-section">
+            <div class="results-heading">
+              <div>
+                <span class="eyebrow">Résultats</span>
+                <h2>{{ providers().length }} dépanneurs disponibles</h2>
+              </div>
+              <button class="btn btn-ghost" type="button" (click)="reset()">Nouvelle demande</button>
+            </div>
+
+            <div class="provider-list">
+              @for (provider of providers(); track provider.id) {
+                <app-provider-card
+                  [provider]="provider"
+                  [selected]="selectedProvider()?.id === provider.id"
+                  (select)="selectProvider($event)"
+                />
+              }
+            </div>
+
+            <div class="confirm-bar card">
+              @if (selectedProvider(); as selected) {
+                <div class="confirm-provider">
+                  <span class="confirm-avatar" aria-hidden="true">
+                    {{ selected.name.slice(0, 2).toUpperCase() }}
+                  </span>
+                  <div>
+                    <strong>{{ selected.name }}</strong>
+                    <span>
+                      {{ selected.distanceKm | number: '1.1-1' }} km ·
+                      {{ selected.etaMinutes }} min estimées
+                    </span>
+                  </div>
+                </div>
+                <button
+                  class="btn btn-primary"
+                  type="button"
+                  (click)="confirmProvider()"
+                  [disabled]="assigning()"
+                >
+                  {{ assigning() ? 'Assignation...' : 'Confirmer l’assignation' }}
+                </button>
+              } @else {
+                <p>Sélectionne un dépanneur sur la carte ou dans la liste pour lancer le suivi.</p>
+              }
+            </div>
+          </section>
+        }
+
+        @if (phase() === 'tracking' || phase() === 'arrived') {
+          <section class="card tracking-card">
+            <div class="mc-road-scene" style="margin-bottom: 1rem" aria-hidden="true">
+              <div class="mc-road-copy">
+                <strong>{{ phase() === 'arrived' ? 'Dépanneur sur place' : 'Dépanneuse en approche' }}</strong>
+                <span>Suivi GPS actif en temps réel</span>
+              </div>
+              <svg class="mc-car-svg" style="width: 170px; height: 50px" viewBox="0 0 200 64" fill="none">
+                <line class="mc-road-line" x1="8" y1="56" x2="192" y2="56" stroke="rgba(255,255,255,0.28)" stroke-width="2" stroke-dasharray="10 8" />
+                <g class="mc-car-body">
+                  <rect x="26" y="34" width="84" height="12" rx="2" fill="#27272a" />
+                  <path d="M110 22 L148 22 L166 34 L166 46 L110 46 Z" fill="#E03E36" />
+                  <rect x="126" y="25" width="22" height="9" rx="1.5" fill="rgba(255,255,255,0.88)" />
+                  <rect class="mc-beacon" x="122" y="15" width="12" height="6" rx="2" fill="#f59e0b" />
+                </g>
+                <g class="mc-wheel">
+                  <circle cx="54" cy="48" r="8" fill="#141414" stroke="#fff" stroke-width="2" />
+                  <line x1="54" y1="42" x2="54" y2="54" stroke="#E03E36" stroke-width="1.5" />
+                </g>
+                <g class="mc-wheel">
+                  <circle cx="144" cy="48" r="8" fill="#141414" stroke="#fff" stroke-width="2" />
+                  <line x1="144" y1="42" x2="144" y2="54" stroke="#E03E36" stroke-width="1.5" />
+                </g>
+              </svg>
+            </div>
+            <div class="tracking-heading">
+              <div>
+                <span class="eyebrow">Suivi en direct</span>
+                <h2>
+                  {{ phase() === 'arrived' ? 'Votre dépanneur est arrivé' : 'Votre dépanneur est en route' }}
+                </h2>
+              </div>
+              @if (assignedProvider(); as assigned) {
+                <span class="eta-badge">{{ remainingEta() }} min</span>
+              }
+            </div>
+
+            @if (assignedProvider(); as assigned) {
+              <div class="tracking-provider">
+                <span class="tracking-avatar" aria-hidden="true">
+                  {{ assigned.name.slice(0, 2).toUpperCase() }}
+                </span>
+                <div class="tracking-identity">
+                  <strong>{{ assigned.name }}</strong>
+                  <span>{{ assigned.vehicle }} · {{ assigned.phone }}</span>
+                </div>
+                <span class="live-status">
+                  <span class="live-dot"></span>
+                  {{ phase() === 'arrived' ? 'Sur place' : 'En direct' }}
+                </span>
+              </div>
+            }
+
+            <div class="progress-track" aria-hidden="true">
+              <span [style.width.%]="progress()"></span>
+            </div>
+            <div class="tracking-steps">
+              <span class="done">Assigné</span>
+              <span [class.done]="phase() === 'tracking' || phase() === 'arrived'">En route</span>
+              <span [class.done]="phase() === 'arrived'">Arrivé</span>
+            </div>
+
+            @if (phase() === 'arrived') {
+              <div class="arrived-banner" role="status">
+                <span aria-hidden="true">✓</span>
+                Le dépanneur est sur place. La prise en charge peut commencer.
+              </div>
+            }
+
+            <div class="tracking-actions">
+              @if (request(); as activeRequest) {
+                <span class="tracking-address">
+                  ◎ {{ activeRequest.pickup.label }} — {{ activeRequest.pickup.address }}
+                </span>
+              }
+              <button class="btn btn-secondary" type="button" (click)="reset()">Nouvelle demande</button>
+            </div>
+          </section>
+        }
+
+        @if (phase() === 'idle') {
+          <section class="steps-section">
+            <div class="steps-heading">
+              <span class="eyebrow">Comment ça marche</span>
+              <h2>Trois étapes, zéro stress.</h2>
+            </div>
+            <div class="steps-grid">
+              <article class="step-card card">
+                <span class="step-number">01</span>
+                <h3>Décris la panne</h3>
+                <p>Choisis le type d’assistance et le point de prise en charge.</p>
+              </article>
+              <article class="step-card card">
+                <span class="step-number">02</span>
+                <h3>Choisis un dépanneur</h3>
+                <p>Compare la distance, l’ETA et la note des prestataires disponibles.</p>
+              </article>
+              <article class="step-card card">
+                <span class="step-number">03</span>
+                <h3>Suis le trajet</h3>
+                <p>La carte affiche la position simulée du dépanneur jusqu’à vous.</p>
+              </article>
+            </div>
+          </section>
+        }
+      </div>
+
+      <aside class="map-column">
+        <div class="card map-card">
+          <div class="map-heading">
+            <div>
+              <span class="map-kicker">Carte en direct</span>
+              <strong>{{ phaseLabel() }}</strong>
+            </div>
+            @if (request()) {
+              <span class="map-service">{{ serviceLabel() }}</span>
+            }
+          </div>
+
+          <app-dispatch-map
+            [pickup]="pickup()"
+            [providers]="providers()"
+            [selectedProvider]="selectedProvider()"
+            [assignedProvider]="assignedProvider()"
+            [trackingPosition]="trackingPosition()"
+            (providerSelected)="selectProvider($event)"
+          />
+
+          <div class="map-footer">
+            @if (request(); as activeRequest) {
+              <span>◎ {{ activeRequest.pickup.label }}</span>
+            } @else {
+              <span>◎ Tunis et environs</span>
+            }
+            <span>{{ providers().length }} dépanneur(s) affiché(s)</span>
+          </div>
+        </div>
+
+        <div class="card demo-note">
+          <span class="demo-note-icon" aria-hidden="true">ⓘ</span>
+          <p>
+            <strong>Mode démo.</strong> Les dépanneurs et les positions viennent de
+            <code>dispatch-service</code> (port 8082). Le trajet est simulé côté serveur et diffusé
+            en temps réel par SSE.
+          </p>
+        </div>
+      </aside>
+    </div>
+  </div>
+</section>

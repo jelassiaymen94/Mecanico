@@ -1,0 +1,18 @@
+.input-group-text {
+  border-color: #cbd5e1;
+  color: var(--mc-muted);
+}
+
+.input-group .form-control {
+  border-left: 0;
+}
+
+.input-group .btn-outline-secondary {
+  border-color: #cbd5e1;
+  color: var(--mc-muted);
+}
+
+.input-group .btn-outline-secondary:hover {
+  background: #f1f5f9;
+  color: var(--mc-ink);
+}

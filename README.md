@@ -1,122 +1,259 @@
-# Mecanico - Provider Service (MS4)
-## Catalogue des Prestataires Automobiles
+# Mecanico — MS1 Vehicle Passport
 
-Projet microservices **Mecanico** (Plateforme type Uber pour l'assistance routière, dépannage, mécanique, remorquage, carburant, recharge VE et parking).
+Microservice **Vehicle Passport** de la plateforme Mecanico : un carnet de bord numérique par
+véhicule (entretien, documents administratifs, kilométrage, rappels) avec un score de santé
+déterministe, accompagné d'un portail Angular.
 
-Ce dossier contient l'implémentation complète du **Microservice 4 : Provider Service** :
-- **Backend** : Spring Boot 3 + Spring Data JPA + MySQL + OpenAPI / Swagger
-- **Découverte** : Eureka Server (port 8761), avec enregistrement des services Spring
-- **API Gateway** : Spring Cloud Gateway (port 8081), routage vers les services enregistrés
-- **Frontend** : Angular (Standalone Components)
+> Module AWD — Architecture Web Distribuée — 2026-2027
 
----
+Le service **Users** (authentification, profils, rôles, adresses, administration) est intégré
+dans `Backend/user-service`.
 
-## 📋 Responsabilités du Service (Conformes aux Spécifications)
+## Sommaire
 
-1. **Gérer le catalogue** : Créer, modifier, désactiver et supprimer les prestataires automobiles (`MECHANIC`, `TOWING`, `FUEL`, `EV_CHARGING`, `PARKING`).
-2. **Gérer les offres et les prix** : Services proposés avec prix de base, prix par kilomètre et durée estimée d'intervention (`updatePrice()`).
-3. **Gérer les disponibilités** : Grille horaire hebdomadaire par jour, disponibilité 24h/24 et statut actuel (`isOpenNow()`, `deactivate()`, `updateRating()`).
+- [Architecture](#architecture)
+- [Fonctionnalités](#fonctionnalités)
+- [Stack technique](#stack-technique)
+- [Structure du dépôt](#structure-du-dépôt)
+- [Bases de données](#bases-de-données)
+- [Lancement](#lancement)
+- [Comptes de démonstration](#comptes-de-démonstration)
+- [Règles métier](#règles-métier)
+- [Documentation](#documentation)
 
----
+## Architecture
 
-## 🗄️ Modèle de Données & Schéma MySQL
+```mermaid
+flowchart LR
+    A[Angular<br/>Vehicle Passport :4201] -->|/api/auth| U[Users service :8083]
+    A -->|/api/** + JWT| P[Passport service :8082]
+    B[Angular<br/>Users portal :4200] --> U
+    U --> UDB[(mecanico_users_db)]
+    P --> VDB[(mecanico_vehicle_passport_db)]
+```
 
-Base de données : `mecanico_provider_db`
+- Le portail Passport s'authentifie auprès du **Users service** (8083) et réutilise le même JWT
+  pour appeler le service Passport (8082).
+- Les deux services partagent le même secret HMAC (`JWT_SECRET`) ; MS1 valide les jetons sans
+  appeler le Users service à chaque requête.
+- Keycloak, Eureka, Config Server et l'API Gateway ne sont pas encore déployés : l'architecture
+  actuelle les remplace par un JWT auto-émis et des URLs directes, mais les services sont prêts
+  à être placés derrière une gateway.
 
-### 1. `Provider` (Table `providers`)
-- `id` (Long, PK)
-- `userId` (String) - Identifiant lié au compte utilisateur
-- `name` (String) - Nom du garage ou de la société
-- `type` (Enum: `MECHANIC`, `TOWING`, `FUEL`, `EV_CHARGING`, `PARKING`)
-- `description` (TEXT)
-- `phone`, `email`, `address`, `city`
-- `latitude`, `longitude` (pour la recherche par géolocalisation Uber-like)
-- `status` (Enum: `ACTIVE`, `INACTIVE`, `SUSPENDED`)
-- `available` (Boolean) - Disponibilité immédiate
-- `price` (Decimal) - Prix à partir de
-- `ratingAvg` (Double), `ratingCount` (Integer)
-- `createdAt`, `updatedAt` (Timestamp)
-- **Méthodes métier** : `updateRating(note)`, `deactivate()`
+## Fonctionnalités
 
-### 2. `ServiceOffering` (Table `service_offerings`)
-- `id` (Long, PK)
-- `providerId` (Long, FK)
-- `serviceType` (Enum: `OIL_CHANGE`, `TIRE_REPAIR`, `TOWING_LOCAL`, `TOWING_LONG`, `BATTERY_JUMP`, `EV_CHARGE_FAST`, `EV_CHARGE_SLOW`)
-- `basePrice` (Decimal)
-- `pricePerKm` (Decimal)
-- `estimatedDuration` (Integer, minutes)
-- `active` (Boolean)
-- **Méthode métier** : `updatePrice(basePrice, pricePerKm)`
+- **Passeport véhicule** : identité, VIN, plaque, marque/modèle du catalogue, caractéristiques
+  techniques, propriétaire, photo, notes, statut.
+- **Carnet d'entretien** : services, réparations, inspections, pièces changées, coûts
+  main-d'œuvre/pièces, prochaines échéances.
+- **Documents administratifs** : assurance, visite technique, vignette, carte grise, avec
+  alertes à J-30 et J-7.
+- **Rappels de service** : vidange, rotation des pneus, freins, batterie, visite technique,
+  assurance, rappels personnalisés ; statuts `PENDING`, `DUE`, `OVERDUE`, `COMPLETED`, `DISMISSED`.
+- **Score de santé 0–100** expliqué par des facteurs (âge, kilométrage, entretien, documents,
+  rappels) — règles déterministes, sans IA.
+- **Tableau de bord** adapté au rôle : KPIs, véhicules, alertes, dépenses d'entretien.
+- **Notifications in-app** : journal généré par le scan quotidien ou par l'administrateur.
+- **Catalogue marques/modèles** : 20 marques et leurs modèles, cascade marque → modèle dans le
+  formulaire véhicule.
+- **Contrôle d'accès** : un conducteur ne voit que ses véhicules ; gestionnaire de flotte et
+  administrateur voient tout le parc.
 
-### 3. `AvailabilitySlot` (Table `availability_slots`)
-- `id` (Long, PK)
-- `providerId` (Long, FK)
-- `dayOfWeek` (Integer: 1 = Lundi ... 7 = Dimanche)
-- `openTime` (Time), `closeTime` (Time)
-- `available24h` (Boolean)
+## Stack technique
 
----
+| Couche | Technologie |
+|---|---|
+| Backend | Java 21, Spring Boot 3.5, Spring Security, Spring Data JPA, Bean Validation |
+| JWT | JJWT 0.12 (HS256), filtre d'authentification partagé avec le Users service |
+| Base | MySQL 8+ (WAMP), base par service |
+| Documentation API | springdoc-openapi / Swagger UI |
+| Frontend | Angular 21 standalone, signals, zoneless, Bootstrap 5, Bootstrap Icons |
+| Tests manuels | Swagger, portails Angular, API REST |
 
-## Démarrage et démonstration
+## Structure du dépôt
 
-### Prérequis
+```
+Mecanico/
+├── Backend/
+│   ├── api-gateway/                  # Spring Cloud Gateway (port 8084)
+│   ├── eureka-server/                # Netflix Eureka Server (port 8761)
+│   ├── user-service/                 # Spring Boot Users (port 8083)
+│   ├── vehicle-passport-service/     # Spring Boot MS1 (port 8082)
+│   ├── marketplace-service/          # Spring Boot MS3 Marketplace (port 8085)
+│   └── dispatch-service/             # Spring Boot MS3 Dispatch & Live Tracking (port 8086)
+├── Database/
+│   ├── 01_mecanico_users_db.sql
+│   ├── 02_mecanico_vehicle_passport_db.sql
+│   ├── 03_mecanico_marketplace_db.sql
+│   └── 04_mecanico_dispatch_db.sql
+├── Documentation/
+│   ├── architecture.md               # contrat API, modèle, règles, sécurité
+│   ├── users-architecture.md         # architecture et contrat API Users
+│   ├── Diagrams/ms1-class-diagram.mmd
+│   └── Presentation/
+├── Frontend/
+│   ├── users-portal/                 # Angular Users portal (port 4200)
+│   ├── vehicle-passport-portal/      # Angular Vehicle Passport (port 4201)
+│   └── marketplace-portal/           # Angular Marketplace & Live Tracking (port 4202)
+└── README.md
+```
 
-- Java 17+, Maven et Node.js/npm
-- XAMPP MySQL démarré sur le port 3306 pour utiliser la base configurée
+## Bases de données
 
-### Démarrer toute l'application
+Deux schémas MySQL indépendants :
 
-Depuis la racine du projet, double-cliquez `run-microservices.bat`. Il ouvre Eureka, l'API Gateway, le Provider Service et Angular dans des fenêtres séparées. Le frontend installe ses dépendances npm au premier lancement si nécessaire. Gardez ces fenêtres ouvertes pendant la démonstration.
+| Base | Script | Service |
+|---|---|---|
+| `mecanico_users_db` | `Database/01_mecanico_users_db.sql` | Users :8083 |
+| `mecanico_vehicle_passport_db` | `Database/02_mecanico_vehicle_passport_db.sql` | Passport :8082 |
+| `mecanico_marketplace_db` | `Database/03_mecanico_marketplace_db.sql` (+ Flyway) | Marketplace :8085 |
+| `mecanico_dispatch_db` | `Database/04_mecanico_dispatch_db.sql` (+ Flyway) | Dispatch :8086 |
 
-### Vérifier chaque partie
+### Import avec WAMP
 
-1. Eureka : ouvrez [http://localhost:8761](http://localhost:8761). `API-GATEWAY` et `PROVIDER-SERVICE` doivent apparaître avec le statut `UP`.
-2. Santé de la Gateway : ouvrez [http://localhost:8081/actuator/health](http://localhost:8081/actuator/health). La réponse attendue contient `"status":"UP"`.
-3. API à travers la Gateway : ouvrez [http://localhost:8081/api/providers](http://localhost:8081/api/providers) ou exécutez `Invoke-RestMethod http://localhost:8081/api/providers` dans PowerShell.
-4. Frontend : ouvrez [http://localhost:4200](http://localhost:4200).
-5. Swagger : ouvrez [http://localhost:8084/swagger-ui.html](http://localhost:8084/swagger-ui.html) pour essayer les endpoints directement.
+1. Démarrer WAMP et vérifier que MySQL écoute sur `3306`.
+2. Importer les scripts via phpMyAdmin **ou** en ligne de commande :
 
-Un résultat `503` de la Gateway signifie généralement que le Provider Service n'est pas enregistré ou disponible. Vérifiez son statut dans Eureka et sa fenêtre de démarrage. Si MySQL n'est pas démarré, le Provider Service configuré pour MySQL peut échouer au démarrage.
+```bash
+mysql -u root < "Database/01_mecanico_users_db.sql"
+mysql -u root < "Database/02_mecanico_vehicle_passport_db.sql"
+mysql -u root < "Database/03_mecanico_marketplace_db.sql"
+mysql -u root < "Database/04_mecanico_dispatch_db.sql"
+```
 
-### Démonstration sans MySQL
+3. Créer l'utilisateur applicatif utilisé par les deux services :
 
-`run-swagger.bat` lance uniquement le Provider Service avec le profil `swagger` et sa base H2 temporaire. Cette option sert à présenter Swagger sans XAMPP; elle ne démarre pas Eureka, la Gateway ni Angular.
+```sql
+CREATE USER IF NOT EXISTS 'mecanico'@'localhost' IDENTIFIED BY 'mecanico';
+GRANT ALL PRIVILEGES ON mecanico_users_db.* TO 'mecanico'@'localhost';
+GRANT ALL PRIVILEGES ON mecanico_vehicle_passport_db.* TO 'mecanico'@'localhost';
+FLUSH PRIVILEGES;
+```
 
-### Commandes de validation
+Les scripts créent les tables, le catalogue véhicules et un jeu de données de démonstration
+(6 utilisateurs, 5 véhicules, entretiens, documents, rappels, notifications).
 
-Depuis la racine, `mvn test` exécute les tests et compile les trois applications Java. Depuis `frontend`, `npm run build` compile Angular.
+> Réinitialisation complète du jeu de démonstration : supprimer les deux bases, réimporter les
+> scripts, puis redémarrer les services. Mettre `SEED_DEMO_DATA=false` en production.
 
-## Présenter l'architecture et répondre aux questions
+## Lancement
 
-- **Pourquoi Eureka ?** Les services s'y enregistrent sous un nom logique. La Gateway peut les découvrir sans coder l'adresse du Provider Service en dur.
-- **Quel est le rôle de la Gateway ?** C'est le point d'entrée HTTP du frontend. La route `/api/**` est transmise à `lb://provider-service`; Eureka fournit l'instance enregistrée.
-- **Quel est le trajet d'une requête ?** Angular appelle le port 8081, la Gateway consulte le service enregistré dans Eureka et transmet la requête au Provider Service sur son port 8084.
-- **Que signifie `UP` dans Eureka ?** Le service a annoncé son état comme disponible. Il faut également vérifier la réponse réelle de l'API; un statut `UP` seul ne prouve pas qu'une opération métier fonctionne.
-- **À quoi servent MySQL et H2 ?** MySQL conserve les données pour le lancement normal. Le profil `swagger` utilise une base H2 temporaire de démonstration.
-- **Comment vérifier le résultat ?** Vérifier les statuts Eureka, appeler `/actuator/health`, puis tester `GET /api/providers` à travers la Gateway. Les tests automatisés sont lancés avec `mvn test`.
+Prérequis : **JDK 21+**, **Maven 3.9+**, **Node.js 22+**, **npm 11+**, MySQL (WAMP).
 
-Présentez les choix que vous comprenez et décrivez précisément ce que vous avez réellement modifié. Si vous ne connaissez pas une réponse, dites-le et expliquez comment vous la vérifieriez plutôt que de deviner.
+### Lancement en un clic (IntelliJ IDEA ou PowerShell)
 
----
+- **IntelliJ IDEA** : sélectionner la configuration **`Mecanico - Start All`** dans la barre d'exécution en haut à droite. Elle démarre les 6 services Spring Boot, les 3 portails Angular et affiche dans la console tous les ports et liens cliquables (`00 Mecanico Service Links`).
+- **PowerShell** : exécuter `.\start-all.ps1` (ou `.\print-links.ps1` pour afficher uniquement le récapitulatif des ports et URLs).
 
-## 📡 Endpoints REST de l'API (Provider Service)
+### 1. Users service — port 8083
 
-| Méthode | URL | Description |
-| :--- | :--- | :--- |
-| `GET` | `/api/providers` | Liste et filtres (`type`, `city`, `status`, `available`, `query`) |
-| `GET` | `/api/providers/{id}` | Détails d'un prestataire avec ses offres et horaires |
-| `GET` | `/api/providers/nearby` | Recherche géolocalisée par rayon (`latitude`, `longitude`, `radiusKm`) |
-| `GET` | `/api/providers/{id}/is-open-now` | Vérifie si le prestataire est ouvert en temps réel |
-| `POST` | `/api/providers` | Créer un nouveau prestataire |
-| `PUT` | `/api/providers/{id}` | Mettre à jour un prestataire |
-| `DELETE` | `/api/providers/{id}` | Supprimer un prestataire |
-| `PATCH` | `/api/providers/{id}/deactivate` | Désactiver le prestataire (`deactivate()`) |
-| `PATCH` | `/api/providers/{id}/status` | Modifier statut (`ACTIVE`, `INACTIVE`, `SUSPENDED`) |
-| `PATCH` | `/api/providers/{id}/availability` | Activer/Désactiver disponibilité immédiate |
-| `POST` | `/api/providers/{id}/rating` | Recalculer note moyenne (`updateRating()`) |
-| `GET` | `/api/providers/{id}/services` | Obtenir les offres de prestations d'un prestataire |
-| `POST` | `/api/providers/{id}/services` | Ajouter une prestation |
-| `PATCH` | `/api/services/{id}/price` | Mettre à jour le prix de base et par km (`updatePrice()`) |
-| `DELETE` | `/api/services/{id}` | Supprimer une prestation |
-| `GET` | `/api/providers/{id}/availability` | Obtenir les horaires de la semaine |
-| `PUT` | `/api/providers/{id}/availability/weekly` | Configurer la grille hebdomadaire complète (7 jours) |
+```bash
+cd Backend/user-service
+mvn clean package
+java -jar target/user-service-0.0.1-SNAPSHOT.jar
+```
+
+- Santé : http://localhost:8083/actuator/health
+- Swagger : http://localhost:8083/swagger-ui.html
+
+### 2. Passport service — port 8082
+
+```bash
+cd Backend/vehicle-passport-service
+mvn clean package
+java -jar target/vehicle-passport-service-0.0.1-SNAPSHOT.jar
+```
+
+- Santé : http://localhost:8082/actuator/health
+- Swagger : http://localhost:8082/swagger-ui.html
+
+### 3. Portail Users — port 4200
+
+```bash
+cd Frontend/users-portal
+npm install
+npm start -- --port 4200
+```
+
+### 4. Portail Vehicle Passport — port 4201
+
+```bash
+cd Frontend/vehicle-passport-portal
+npm install
+npm start -- --port 4201
+```
+
+### 5. Portail Marketplace & Live Tracking — port 4202
+
+```bash
+cd Frontend/marketplace-portal
+npm install
+npm start
+```
+
+Ouvrir http://localhost:4201. Le portail interroge le Users service sur 8083 puis le service
+Passport sur 8082 (voir `src/environments/environment.ts`).
+
+### Variables d'environnement utiles
+
+| Variable | Défaut | Service |
+|---|---|---|
+| `DB_USER` / `DB_PASSWORD` | `mecanico` / `mecanico` | Les deux |
+| `JWT_SECRET` | secret de développement | **Identique dans les deux services** |
+| `CORS_ORIGINS` | `http://localhost:4200,4201` | Les deux |
+| `SCHEDULER_ENABLED` | `true` | Passport |
+| `DOCUMENT_SCAN_CRON` | `0 0 8 * * *` | Passport |
+| `SEED_DEMO_DATA` | `true` | Les deux |
+
+## Comptes de démonstration
+
+Mot de passe commun : **`Password123!`**
+
+| Email | Rôle | Accès véhicules |
+|---|---|---|
+| `admin@mecanico.tn` | `ADMIN` | Tous + scan des échéances |
+| `fleet@mecanico.tn` | `FLEET_MANAGER` | Tous, réassignation possible |
+| `driver@mecanico.tn` | `DRIVER` | Toyota Corolla, Volkswagen Golf |
+| `driver2@mecanico.tn` | `DRIVER` | Renault Clio, Peugeot 208, Hyundai Tucson |
+| `provider@mecanico.tn` | `PROVIDER` | Aucun véhicule par défaut |
+| `pending@mecanico.tn` | `DRIVER` (PENDING) | Connexion refusée tant que le compte n'est pas activé |
+
+## Règles métier
+
+### Accès
+
+- `DRIVER` : lecture/écriture uniquement sur `owner_id = utilisateur`.
+- `FLEET_MANAGER` et `ADMIN` : tous les véhicules ; peuvent définir `ownerId` à la création/édition.
+- `ADMIN` seul : `POST /api/admin/scan`.
+- Le kilométrage ne peut jamais diminuer.
+
+### Score de santé
+
+Score = `100 - pénalités` :
+
+| Dimension | Max | Détail |
+|---|---|---|
+| Âge | 20 | `(années - 4) × 2` |
+| Kilométrage | 20 | `(km ÷ 20 000) × 2` |
+| Entretien | 25 | 15 si aucun historique ; +10 si > 12 mois ; +10 si > 15 000 km |
+| Documents | 21 | 5 par document expiré, 2 par document expirant sous 30 jours |
+| Rappels | 15 | 5 par rappel en retard, 2 par rappel dû |
+
+Grades : `EXCELLENT ≥ 85`, `GOOD ≥ 70`, `FAIR ≥ 50`, `POOR < 50`.
+
+### Automatismes
+
+- Création d'un véhicule → 2 rappels à +10 000 km : vidange et rotation des pneus.
+- Enregistrement `SERVICE` → clôt le rappel de vidange et en programme un nouveau à +10 000 km.
+- Scan quotidien à 08:00 (`Africa/Tunis`) → notifications documents J-30/J-7 et rappels dus.
+- Mise à jour du kilométrage → recalcul des statuts de rappels et du score.
+
+## Documentation
+
+- [`Documentation/architecture.md`](Documentation/architecture.md) — architecture détaillée,
+  modèle de données, contrat API complet, règles de sécurité et de calcul.
+- [`Documentation/Diagrams/ms1-class-diagram.mmd`](Documentation/Diagrams/ms1-class-diagram.mmd) —
+  diagramme de classes Mermaid.
+- `Backend/vehicle-passport-service/README.md` — guide du backend.
+- `Frontend/README.md` — guide du portail Angular.
+- `../Mecanico-Users/README.md` — service Users, comptes, rôles et administration.

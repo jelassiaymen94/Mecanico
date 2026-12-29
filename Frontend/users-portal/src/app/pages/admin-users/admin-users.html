@@ -1,0 +1,331 @@
+<div class="page-header">
+  <div>
+    <span class="eyebrow">Administration</span>
+    <h1>User management</h1>
+    <p>Search, approve, promote, suspend and disable Mecanico accounts.</p>
+  </div>
+  <button type="button" class="btn btn-brand" (click)="openCreate()">
+    <i class="bi bi-person-plus me-1"></i> New user
+  </button>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-6 col-xl-3">
+    <div class="surface stat-card py-3">
+      <div class="stat-head"><span>Total</span><i class="bi bi-people text-primary"></i></div>
+      <div class="stat-value" style="font-size: 1.5rem">{{ stats()?.totalUsers ?? '—' }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-xl-3">
+    <div class="surface stat-card py-3">
+      <div class="stat-head"><span>Active</span><i class="bi bi-person-check text-success"></i></div>
+      <div class="stat-value" style="font-size: 1.5rem">{{ stats()?.activeUsers ?? '—' }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-xl-3">
+    <div class="surface stat-card py-3">
+      <div class="stat-head"><span>Pending</span><i class="bi bi-hourglass-split text-warning"></i></div>
+      <div class="stat-value" style="font-size: 1.5rem">{{ stats()?.pendingUsers ?? '—' }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-xl-3">
+    <div class="surface stat-card py-3">
+      <div class="stat-head"><span>Suspended</span><i class="bi bi-person-x text-danger"></i></div>
+      <div class="stat-value" style="font-size: 1.5rem">{{ stats()?.suspendedUsers ?? '—' }}</div>
+    </div>
+  </div>
+</div>
+
+<div class="surface">
+  <div class="surface-header">
+    <form class="filter-row" [formGroup]="filters" (ngSubmit)="applyFilters()">
+      <div class="filter-search">
+        <i class="bi bi-search"></i>
+        <input
+          class="form-control"
+          formControlName="search"
+          placeholder="Search name, email, company…"
+          aria-label="Search users"
+        />
+      </div>
+      <select class="form-select" formControlName="role" aria-label="Filter by role">
+        <option value="">All roles</option>
+        @for (role of roles; track role) {
+          <option [value]="role">{{ roleLabels[role] }}</option>
+        }
+      </select>
+      <select class="form-select" formControlName="status" aria-label="Filter by status">
+        <option value="">All statuses</option>
+        @for (status of statuses; track status) {
+          <option [value]="status">{{ statusLabels[status] }}</option>
+        }
+      </select>
+      <button type="submit" class="btn btn-brand btn-sm">Apply</button>
+      <button type="button" class="btn btn-outline-secondary btn-sm" (click)="resetFilters()">Reset</button>
+    </form>
+  </div>
+
+  @if (error()) {
+    <div class="alert alert-danger m-3 py-2 px-3 small" role="alert">{{ error() }}</div>
+  }
+
+  <div class="table-responsive">
+    <table class="table table-app align-middle">
+      <thead>
+        <tr>
+          <th>User</th>
+          <th>Role</th>
+          <th>Status</th>
+          <th class="d-none d-lg-table-cell">Phone</th>
+          <th class="d-none d-md-table-cell">Joined</th>
+          <th class="text-end">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        @if (loading()) {
+          <tr>
+            <td colspan="6">
+              <div class="text-center py-4">
+                <span class="spinner-border text-primary"></span>
+                <div class="text-muted-app small mt-2">Loading users…</div>
+              </div>
+            </td>
+          </tr>
+        } @else {
+          @for (user of users(); track user.id) {
+            <tr>
+              <td>
+                <div class="d-flex align-items-center gap-2">
+                  <span class="avatar">
+                    @if (user.avatarUrl) {
+                      <img [src]="user.avatarUrl" [alt]="user.fullName" />
+                    } @else {
+                      {{ initials(user) }}
+                    }
+                  </span>
+                  <div class="user-cell">
+                    <strong>
+                      {{ user.fullName }}
+                      @if (isSelf(user)) {
+                        <span class="badge-soft ms-1">You</span>
+                      }
+                    </strong>
+                    <span class="text-muted-app">{{ user.email }}</span>
+                    @if (user.companyName) {
+                      <span class="text-muted-app d-none d-xl-block">{{ user.companyName }}</span>
+                    }
+                  </div>
+                </div>
+              </td>
+              <td>
+                <span class="badge-soft" [class]="'badge-soft badge-soft--' + user.role.toLowerCase()">
+                  {{ roleLabel(user.role) }}
+                </span>
+              </td>
+              <td>
+                <span class="badge-soft" [class]="'badge-soft badge-soft--' + user.status.toLowerCase()">
+                  {{ statusLabel(user.status) }}
+                </span>
+              </td>
+              <td class="d-none d-lg-table-cell small text-muted-app">{{ user.phone || '—' }}</td>
+              <td class="d-none d-md-table-cell small text-muted-app">{{ formatDate(user.createdAt) }}</td>
+              <td>
+                <div class="d-flex justify-content-end gap-1">
+                  @if (!isSelf(user)) {
+                    <button
+                      type="button"
+                      class="btn-icon"
+                      [title]="user.status === 'ACTIVE' ? 'Suspend account' : 'Activate account'"
+                      [disabled]="busyId() === user.id"
+                      (click)="toggleStatus(user)"
+                    >
+                      <i class="bi" [class]="user.status === 'ACTIVE' ? 'bi-pause-circle' : 'bi-play-circle'"></i>
+                    </button>
+                  }
+                  <button type="button" class="btn-icon" title="Edit user" (click)="openEdit(user)">
+                    <i class="bi bi-pencil"></i>
+                  </button>
+                  @if (!isSelf(user) && user.status !== 'DISABLED') {
+                    <button
+                      type="button"
+                      class="btn-icon danger"
+                      title="Disable account"
+                      [disabled]="busyId() === user.id"
+                      (click)="disable(user)"
+                    >
+                      <i class="bi bi-slash-circle"></i>
+                    </button>
+                  }
+                </div>
+              </td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="6">
+                <div class="empty-state">
+                  <i class="bi bi-search"></i>
+                  <h3 class="h6 mt-2">No users match these filters</h3>
+                  <p class="small mb-0">Try a different search term, role or status.</p>
+                </div>
+              </td>
+            </tr>
+          }
+        }
+      </tbody>
+    </table>
+  </div>
+
+  @if (page(); as pagination) {
+    <div class="table-footer">
+      <span class="text-muted-app small">
+        Showing {{ pagination.content.length === 0 ? 0 : pagination.page * pagination.size + 1 }}–{{
+          pagination.page * pagination.size + pagination.content.length
+        }}
+        of {{ pagination.totalElements }} users
+      </span>
+      @if (pagination.totalPages > 1) {
+        <div class="d-flex align-items-center gap-1">
+          <button
+            type="button"
+            class="btn btn-sm btn-outline-secondary"
+            [disabled]="pagination.first"
+            (click)="loadUsers(pagination.page - 1)"
+          >
+            <i class="bi bi-chevron-left"></i>
+          </button>
+          @for (number of pageNumbers(); track number) {
+            <button
+              type="button"
+              class="btn btn-sm page-btn"
+              [class.btn-brand]="number === pagination.page"
+              [class.btn-outline-secondary]="number !== pagination.page"
+              (click)="loadUsers(number)"
+            >
+              {{ number + 1 }}
+            </button>
+          }
+          <button
+            type="button"
+            class="btn btn-sm btn-outline-secondary"
+            [disabled]="pagination.last"
+            (click)="loadUsers(pagination.page + 1)"
+          >
+            <i class="bi bi-chevron-right"></i>
+          </button>
+        </div>
+      }
+    </div>
+  }
+</div>
+
+@if (modalOpen()) {
+  <div class="modal-backdrop-app" (click)="closeModal()">
+    <div class="modal-card" (click)="$event.stopPropagation()" role="dialog" aria-modal="true">
+      <div class="modal-card-header">
+        <div>
+          <div class="section-title">{{ isEditing() ? 'Edit user' : 'Create a user' }}</div>
+          <div class="text-muted-app small">
+            {{ isEditing() ? 'Update the account details, role and status.' : 'The account can sign in immediately.' }}
+          </div>
+        </div>
+        <button type="button" class="btn-icon" aria-label="Close" (click)="closeModal()">
+          <i class="bi bi-x-lg"></i>
+        </button>
+      </div>
+
+      <form [formGroup]="form" (ngSubmit)="save()" novalidate>
+        <div class="modal-card-body">
+          @if (formError()) {
+            <div class="alert alert-danger py-2 px-3 small" role="alert">{{ formError() }}</div>
+          }
+          <div class="row g-3">
+            @if (!isEditing()) {
+              <div class="col-sm-7">
+                <label class="form-label" for="adminEmail">Email *</label>
+                <input id="adminEmail" type="email" class="form-control" formControlName="email" />
+                @if (form.controls.email.touched && form.controls.email.invalid) {
+                  <div class="text-danger small mt-1">Enter a valid email address.</div>
+                }
+              </div>
+              <div class="col-sm-5">
+                <label class="form-label" for="adminPassword">Temporary password *</label>
+                <input id="adminPassword" type="text" class="form-control" formControlName="password" />
+                @if (form.controls.password.touched && form.controls.password.invalid) {
+                  <div class="text-danger small mt-1">At least 8 characters.</div>
+                }
+              </div>
+            } @else {
+              <div class="col-12">
+                <label class="form-label">Email</label>
+                <input class="form-control" [value]="editingUser()?.email" disabled />
+                <div class="text-muted-app small mt-1">The email address cannot be changed here.</div>
+              </div>
+            }
+
+            <div class="col-sm-6">
+              <label class="form-label" for="adminFirstName">First name *</label>
+              <input id="adminFirstName" class="form-control" formControlName="firstName" />
+              @if (form.controls.firstName.touched && form.controls.firstName.invalid) {
+                <div class="text-danger small mt-1">First name is required.</div>
+              }
+            </div>
+            <div class="col-sm-6">
+              <label class="form-label" for="adminLastName">Last name *</label>
+              <input id="adminLastName" class="form-control" formControlName="lastName" />
+              @if (form.controls.lastName.touched && form.controls.lastName.invalid) {
+                <div class="text-danger small mt-1">Last name is required.</div>
+              }
+            </div>
+            <div class="col-sm-6">
+              <label class="form-label" for="adminPhone">Phone</label>
+              <input id="adminPhone" class="form-control" formControlName="phone" />
+            </div>
+            <div class="col-sm-6">
+              <label class="form-label" for="adminCompany">Company</label>
+              <input id="adminCompany" class="form-control" formControlName="companyName" />
+            </div>
+            <div class="col-sm-6">
+              <label class="form-label" for="adminRole">Role *</label>
+              <select id="adminRole" class="form-select" formControlName="role">
+                @for (role of roles; track role) {
+                  <option [value]="role">{{ roleLabels[role] }}</option>
+                }
+              </select>
+            </div>
+            <div class="col-sm-6">
+              <label class="form-label" for="adminStatus">Status *</label>
+              <select id="adminStatus" class="form-select" formControlName="status">
+                @for (status of statuses; track status) {
+                  <option [value]="status">{{ statusLabels[status] }}</option>
+                }
+              </select>
+            </div>
+            @if (isEditing()) {
+              <div class="col-sm-6">
+                <label class="form-label" for="adminBirth">Date of birth</label>
+                <input id="adminBirth" type="date" class="form-control" formControlName="dateOfBirth" />
+              </div>
+              <div class="col-sm-6">
+                <label class="form-label" for="adminAvatar">Avatar URL</label>
+                <input id="adminAvatar" class="form-control" formControlName="avatarUrl" />
+              </div>
+              <div class="col-12">
+                <label class="form-label" for="adminBio">Bio</label>
+                <textarea id="adminBio" class="form-control" rows="3" formControlName="bio"></textarea>
+              </div>
+            }
+          </div>
+        </div>
+        <div class="modal-card-footer">
+          <button type="button" class="btn btn-outline-secondary" (click)="closeModal()">Cancel</button>
+          <button type="submit" class="btn btn-brand" [disabled]="saving()">
+            @if (saving()) {
+              <span class="spinner-border spinner-border-sm me-2"></span>
+            }
+            {{ isEditing() ? 'Save changes' : 'Create user' }}
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+}

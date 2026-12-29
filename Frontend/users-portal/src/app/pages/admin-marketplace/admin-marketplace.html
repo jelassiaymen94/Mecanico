@@ -1,0 +1,107 @@
+<div class="page-header">
+  <div>
+    <span class="eyebrow">Administration</span>
+    <h1>Marketplace moderation</h1>
+    <p>Verify, reject or remove spare parts listings published on the Mecanico Marketplace.</p>
+  </div>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-6 col-xl-4">
+    <div class="surface stat-card py-3">
+      <div class="stat-head"><span>Total listings</span><i class="bi bi-shop text-primary"></i></div>
+      <div class="stat-value" style="font-size: 1.5rem">{{ listings().length }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-xl-4">
+    <div class="surface stat-card py-3">
+      <div class="stat-head"><span>Verified</span><i class="bi bi-patch-check text-success"></i></div>
+      <div class="stat-value" style="font-size: 1.5rem">{{ verifiedCount() }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-xl-4">
+    <div class="surface stat-card py-3">
+      <div class="stat-head"><span>Pending review</span><i class="bi bi-hourglass-split text-warning"></i></div>
+      <div class="stat-value" style="font-size: 1.5rem">{{ pendingCount() }}</div>
+    </div>
+  </div>
+</div>
+
+<div class="surface">
+  <div class="surface-header">
+    <form class="filter-row" (ngSubmit)="load()">
+      <div class="filter-search">
+        <i class="bi bi-search"></i>
+        <input class="form-control" [(ngModel)]="q" name="q" placeholder="Search title, brand…" />
+      </div>
+      <select class="form-select" [(ngModel)]="category" name="category" (change)="load()">
+        <option value="">All categories</option>
+        <option value="ENGINE">ENGINE</option>
+        <option value="BRAKES">BRAKES</option>
+        <option value="SUSPENSION">SUSPENSION</option>
+        <option value="ELECTRICAL">ELECTRICAL</option>
+        <option value="BODY">BODY</option>
+        <option value="TIRES">TIRES</option>
+        <option value="ACCESSORIES">ACCESSORIES</option>
+      </select>
+      <select class="form-select" [(ngModel)]="status" name="status" (change)="load()">
+        <option value="">All statuses</option>
+        <option value="PENDING_VERIFICATION">PENDING_VERIFICATION</option>
+        <option value="VERIFIED">VERIFIED</option>
+        <option value="REJECTED">REJECTED</option>
+        <option value="SOLD">SOLD</option>
+      </select>
+      <button type="submit" class="btn btn-brand btn-sm">Apply</button>
+    </form>
+  </div>
+
+  @if (error()) {
+    <div class="alert alert-danger m-3 py-2 px-3 small">{{ error() }}</div>
+  }
+
+  <div class="table-responsive">
+    <table class="table table-app align-middle">
+      <thead>
+        <tr>
+          <th>Listing</th>
+          <th>Category</th>
+          <th>City</th>
+          <th>Price / Qty</th>
+          <th>Status</th>
+          <th class="text-end">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        @if (loading()) {
+          <tr><td colspan="6" class="text-center py-4 text-muted">Loading listings…</td></tr>
+        } @else if (listings().length === 0) {
+          <tr><td colspan="6" class="text-center py-4 text-muted">No listings found.</td></tr>
+        } @else {
+          @for (item of listings(); track item.id) {
+            <tr>
+              <td>
+                <strong>{{ item.title }}</strong>
+                <div class="small text-muted">{{ item.brand || 'OEM' }} · {{ item.condition }} · Seller {{ item.sellerId }}</div>
+              </td>
+              <td><span class="badge text-bg-dark">{{ item.category }}</span></td>
+              <td>{{ item.city }}</td>
+              <td><strong>{{ item.price | number: '1.0-0' }} TND</strong> ({{ item.quantity }})</td>
+              <td><span class="badge text-bg-secondary">{{ item.status }}</span></td>
+              <td class="text-end d-flex justify-content-end gap-1">
+                @if (item.status !== 'VERIFIED') {
+                  <button type="button" class="btn btn-sm btn-outline-success" (click)="verify(item)">Verify</button>
+                }
+                @if (item.status !== 'REJECTED') {
+                  <button type="button" class="btn btn-sm btn-outline-warning" (click)="reject(item)">Reject</button>
+                }
+                <button type="button" class="btn btn-sm btn-outline-danger" (click)="remove(item)">
+                  <i class="bi bi-trash"></i>
+                </button>
+              </td>
+            </tr>
+          }
+        }
+      </tbody>
+    </table>
+  </div>
+</div>

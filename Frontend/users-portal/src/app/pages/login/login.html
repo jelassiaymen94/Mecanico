@@ -1,0 +1,123 @@
+<div class="auth-shell">
+  <section class="auth-hero">
+    <div class="auth-brand">
+      <span class="auth-brand-mark"><i class="bi bi-wrench-adjustable"></i></span>
+      <span>MECANICO</span>
+    </div>
+
+    <div>
+      <span class="eyebrow" style="color: #e03e36">Mecanico · Espace Utilisateurs</span>
+      <h1>Une seule identité pour chaque conducteur, flotte et garage.</h1>
+      <p class="lead">
+        Animés par la passion. Propulsés par l’expertise. Connectez-vous pour gérer votre profil,
+        vos adresses et accéder à l’ensemble des services Mecanico.
+      </p>
+
+      <div class="auth-features">
+        <div class="auth-feature">
+          <i class="bi bi-shield-check"></i>
+          <span>Session unifiée sur votre espace compte, carnet véhicule et marketplace.</span>
+        </div>
+        <div class="auth-feature">
+          <i class="bi bi-people"></i>
+          <span>Rôles adaptés : conducteur, prestataire, gestionnaire de flotte et administrateur.</span>
+        </div>
+        <div class="auth-feature">
+          <i class="bi bi-geo-alt"></i>
+          <span>Profils et adresses synchronisés pour vos interventions et livraisons.</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="auth-hero-foot">
+      <span>Mecanico · Animés par la passion. Propulsés par l’expertise.</span>
+      <a href="http://localhost:4202" class="auth-home-link">← Accueil Mecanico</a>
+    </div>
+  </section>
+
+  <section class="auth-panel">
+    <div class="auth-card">
+      <h2>Welcome back</h2>
+      <p class="auth-subtitle">Sign in to manage your account, profile and addresses.</p>
+
+      @if (error()) {
+        <div class="alert alert-danger py-2 px-3 small" role="alert">
+          <i class="bi bi-exclamation-circle me-1"></i>{{ error() }}
+        </div>
+      }
+
+      <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
+        <div class="mb-3">
+          <label class="form-label" for="email">Email address</label>
+          <div class="input-group">
+            <span class="input-group-text bg-white"><i class="bi bi-envelope"></i></span>
+            <input
+              id="email"
+              type="email"
+              class="form-control"
+              formControlName="email"
+              placeholder="you@mecanico.tn"
+              autocomplete="email"
+              [class.is-invalid]="form.controls.email.touched && form.controls.email.invalid"
+            />
+          </div>
+          @if (form.controls.email.touched && form.controls.email.invalid) {
+            <div class="text-danger small mt-1">Enter a valid email address.</div>
+          }
+        </div>
+
+        <div class="mb-3">
+          <label class="form-label" for="password">Password</label>
+          <div class="input-group">
+            <span class="input-group-text bg-white"><i class="bi bi-lock"></i></span>
+            <input
+              id="password"
+              [type]="showPassword() ? 'text' : 'password'"
+              class="form-control"
+              formControlName="password"
+              placeholder="Your password"
+              autocomplete="current-password"
+              [class.is-invalid]="form.controls.password.touched && form.controls.password.invalid"
+            />
+            <button
+              type="button"
+              class="btn btn-outline-secondary"
+              (click)="showPassword.set(!showPassword())"
+              [attr.aria-label]="showPassword() ? 'Hide password' : 'Show password'"
+            >
+              <i class="bi" [class]="showPassword() ? 'bi-eye-slash' : 'bi-eye'"></i>
+            </button>
+          </div>
+          @if (form.controls.password.touched && form.controls.password.invalid) {
+            <div class="text-danger small mt-1">Password is required.</div>
+          }
+        </div>
+
+        <button type="submit" class="btn btn-brand w-100" [disabled]="loading()">
+          @if (loading()) {
+            <span class="spinner-border spinner-border-sm me-2"></span>
+          }
+          Sign in
+        </button>
+      </form>
+
+      <div class="auth-switch">
+        No account yet? <a routerLink="/register">Create one</a>
+      </div>
+
+      <div class="demo-accounts">
+        <div class="demo-title">Demo accounts · password Password123!</div>
+        <div class="row g-2">
+          @for (account of demoAccounts; track account.email) {
+            <div class="col-12 col-sm-6">
+              <button type="button" class="demo-chip" (click)="useDemo(account)">
+                <span>{{ account.label }}</span>
+                <span>{{ account.role }}</span>
+              </button>
+            </div>
+          }
+        </div>
+      </div>
+    </div>
+  </section>
+</div>

@@ -1,0 +1,282 @@
+<div class="page-header">
+  <div>
+    <span class="eyebrow">Administration</span>
+    <h1>Admin Dashboard</h1>
+    <p>Platform-wide user statistics, latest sign-ups and role distribution.</p>
+  </div>
+  <div class="d-flex gap-2 flex-wrap">
+    <a routerLink="/admin/users" class="btn btn-brand"><i class="bi bi-people me-1"></i> Manage users</a>
+  </div>
+</div>
+
+@if (auth.isAdmin()) {
+  <div class="row g-3 mb-4">
+    <div class="col-sm-6 col-xl-3">
+      <div class="surface stat-card">
+        <div class="stat-head">
+          <span>Total users</span>
+          <span class="stat-icon blue"><i class="bi bi-people"></i></span>
+        </div>
+        <div class="stat-value">{{ stats()?.totalUsers ?? '—' }}</div>
+        <div class="stat-foot">every account in the platform</div>
+      </div>
+    </div>
+    <div class="col-sm-6 col-xl-3">
+      <div class="surface stat-card">
+        <div class="stat-head">
+          <span>Active</span>
+          <span class="stat-icon green"><i class="bi bi-person-check"></i></span>
+        </div>
+        <div class="stat-value">{{ stats()?.activeUsers ?? '—' }}</div>
+        <div class="stat-foot">can sign in today</div>
+      </div>
+    </div>
+    <div class="col-sm-6 col-xl-3">
+      <div class="surface stat-card">
+        <div class="stat-head">
+          <span>Pending</span>
+          <span class="stat-icon amber"><i class="bi bi-hourglass-split"></i></span>
+        </div>
+        <div class="stat-value">{{ stats()?.pendingUsers ?? '—' }}</div>
+        <div class="stat-foot">waiting for approval</div>
+      </div>
+    </div>
+    <div class="col-sm-6 col-xl-3">
+      <div class="surface stat-card">
+        <div class="stat-head">
+          <span>Suspended</span>
+          <span class="stat-icon red"><i class="bi bi-person-x"></i></span>
+        </div>
+        <div class="stat-value">{{ stats()?.suspendedUsers ?? '—' }}</div>
+        <div class="stat-foot">access temporarily blocked</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="row g-3">
+    <div class="col-lg-7">
+      <div class="surface h-100">
+        <div class="surface-header">
+          <div>
+            <div class="section-title">Latest accounts</div>
+            <div class="text-muted-app small">The five most recent sign-ups.</div>
+          </div>
+          <a routerLink="/admin/users" class="btn btn-soft btn-sm">Manage users</a>
+        </div>
+        <div class="table-responsive">
+          <table class="table table-app align-middle">
+            <thead>
+              <tr>
+                <th>User</th>
+                <th>Role</th>
+                <th>Status</th>
+                <th>Joined</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (user of latestUsers(); track user.id) {
+                <tr>
+                  <td>
+                    <div class="d-flex align-items-center gap-2">
+                      <span class="avatar">{{ initials(user) }}</span>
+                      <div>
+                        <strong class="d-block small">{{ user.fullName }}</strong>
+                        <span class="text-muted-app" style="font-size: 0.75rem">{{ user.email }}</span>
+                      </div>
+                    </div>
+                  </td>
+                  <td>
+                    <span class="badge-soft" [class]="'badge-soft badge-soft--' + user.role.toLowerCase()">
+                      {{ roleLabelOf(user.role) }}
+                    </span>
+                  </td>
+                  <td>
+                    <span class="badge-soft" [class]="'badge-soft badge-soft--' + user.status.toLowerCase()">
+                      {{ statusLabelOf(user.status) }}
+                    </span>
+                  </td>
+                  <td class="small text-muted-app">{{ formatDate(user.createdAt) }}</td>
+                </tr>
+              } @empty {
+                <tr>
+                  <td colspan="4">
+                    <div class="empty-state">
+                      <i class="bi bi-people"></i>
+                      No users to display yet.
+                    </div>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-lg-5">
+      <div class="surface h-100">
+        <div class="surface-header">
+          <div>
+            <div class="section-title">Users by role</div>
+            <div class="text-muted-app small">Distribution across the platform.</div>
+          </div>
+        </div>
+        <div class="surface-body">
+          @for (item of roleDistribution(); track item.role) {
+            <div class="role-bar">
+              <div class="d-flex justify-content-between small mb-1">
+                <span class="fw-semibold">{{ item.label }}</span>
+                <span class="text-muted-app">{{ item.count }} · {{ item.percent }}%</span>
+              </div>
+              <div class="progress" role="progressbar" [attr.aria-valuenow]="item.percent" aria-valuemin="0" aria-valuemax="100">
+                <div class="progress-bar" [style.width.%]="item.percent"></div>
+              </div>
+            </div>
+          } @empty {
+            <div class="empty-state py-4">
+              <i class="bi bi-pie-chart"></i>
+              No role data yet.
+            </div>
+          }
+        </div>
+      </div>
+    </div>
+  </div>
+} @else {
+  <div class="row g-3">
+    <div class="col-lg-7">
+      <div class="surface">
+        <div class="surface-header">
+          <div>
+            <div class="section-title">Profile completeness</div>
+            <div class="text-muted-app small">{{ completionHint() }}</div>
+          </div>
+          <span class="profile-score">{{ profileCompletion() }}%</span>
+        </div>
+        <div class="surface-body">
+          <div class="progress mb-3" role="progressbar" [attr.aria-valuenow]="profileCompletion()" aria-valuemin="0" aria-valuemax="100">
+            <div class="progress-bar" [style.width.%]="profileCompletion()"></div>
+          </div>
+          <div class="row g-3">
+            <div class="col-sm-6">
+              <a routerLink="/profile" class="quick-card">
+                <span class="stat-icon blue"><i class="bi bi-person-gear"></i></span>
+                <span>
+                  <strong>Personal information</strong>
+                  <small>Name, phone, bio and birth date</small>
+                </span>
+              </a>
+            </div>
+            <div class="col-sm-6">
+              <a routerLink="/addresses" class="quick-card">
+                <span class="stat-icon green"><i class="bi bi-geo-alt"></i></span>
+                <span>
+                  <strong>Addresses · {{ addressCount() }}</strong>
+                  <small>Home, work and delivery locations</small>
+                </span>
+              </a>
+            </div>
+            <div class="col-sm-6">
+              <a routerLink="/profile" class="quick-card">
+                <span class="stat-icon amber"><i class="bi bi-shield-lock"></i></span>
+                <span>
+                  <strong>Password & security</strong>
+                  <small>Rotate your password regularly</small>
+                </span>
+              </a>
+            </div>
+            <div class="col-sm-6">
+              <div class="quick-card" style="cursor: default">
+                <span class="stat-icon slate"><i class="bi bi-clock-history"></i></span>
+                <span>
+                  <strong>Last sign-in</strong>
+                  <small>{{ formatDate(auth.user()?.lastLoginAt) }}</small>
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="surface mt-3">
+        <div class="surface-header">
+          <div>
+            <div class="section-title">Your access</div>
+            <div class="text-muted-app small">What your role unlocks across Mecanico.</div>
+          </div>
+        </div>
+        <div class="surface-body">
+          <div class="access-row">
+            <span class="stat-icon blue"><i class="bi bi-car-front"></i></span>
+            <div>
+              <strong>Vehicle Passport</strong>
+              <div class="text-muted-app small">
+                @switch (auth.user()?.role) {
+                  @case ('DRIVER') {
+                    Register your vehicles, track maintenance and receive document reminders.
+                  }
+                  @case ('FLEET_MANAGER') {
+                    Supervise the whole demo fleet, reassign vehicles and follow health scores.
+                  }
+                  @case ('PROVIDER') {
+                    Contribute maintenance records to vehicles you service.
+                  }
+                }
+              </div>
+            </div>
+          </div>
+          <div class="access-row">
+            <span class="stat-icon green"><i class="bi bi-shield-check"></i></span>
+            <div>
+              <strong>Unified Mecanico identity</strong>
+              <div class="text-muted-app small">
+                Your session is shared seamlessly across Vehicle Passport, Marketplace and Live Dispatch.
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-lg-5">
+      <div class="surface">
+        <div class="surface-body text-center py-4">
+          <span class="avatar avatar-lg mb-3">
+            @if (auth.user()?.avatarUrl) {
+              <img [src]="auth.user()?.avatarUrl" [alt]="auth.user()?.fullName" />
+            } @else {
+              {{ auth.initials() }}
+            }
+          </span>
+          <h3 class="mb-1" style="font-size: 1.15rem">{{ auth.user()?.fullName }}</h3>
+          <div class="text-muted-app small mb-3">{{ auth.user()?.email }}</div>
+          <span class="badge-soft" [class]="'badge-soft badge-soft--' + (auth.user()?.role ?? '').toLowerCase()">
+            {{ roleLabel() }}
+          </span>
+          <span class="badge-soft ms-1" [class]="'badge-soft badge-soft--' + (auth.user()?.status ?? '').toLowerCase()">
+            {{ statusLabelOf(auth.user()?.status ?? '') }}
+          </span>
+          <hr class="my-4" />
+          <dl class="account-list mb-0">
+            <div>
+              <dt>Phone</dt>
+              <dd>{{ auth.user()?.phone || 'Not set' }}</dd>
+            </div>
+            <div>
+              <dt>Company</dt>
+              <dd>{{ auth.user()?.companyName || 'Not set' }}</dd>
+            </div>
+            <div>
+              <dt>Member since</dt>
+              <dd>{{ formatDate(auth.user()?.createdAt) }}</dd>
+            </div>
+            <div>
+              <dt>Email verified</dt>
+              <dd>{{ auth.user()?.emailVerified ? 'Yes' : 'No' }}</dd>
+            </div>
+          </dl>
+        </div>
+      </div>
+    </div>
+  </div>
+}

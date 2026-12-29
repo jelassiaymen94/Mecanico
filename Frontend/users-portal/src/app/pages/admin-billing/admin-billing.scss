@@ -1,0 +1,74 @@
+.sim-tile-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+  gap: 0.55rem;
+}
+
+.sim-tile {
+  background: #fff;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  padding: 0.65rem 0.5rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.2rem;
+  font-size: 0.82rem;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.sim-tile i {
+  font-size: 1.1rem;
+  color: #e03e36;
+}
+
+.sim-tile span {
+  font-size: 0.72rem;
+  color: #64748b;
+}
+
+.sim-tile.active {
+  border-color: #e03e36;
+  background: #fef2f2;
+}
+
+.sim-range-box {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  padding: 0.75rem 0.9rem;
+}
+
+.sim-urg-tile {
+  background: #fff;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  padding: 0.55rem 0.7rem;
+  font-size: 0.82rem;
+  cursor: pointer;
+}
+
+.sim-urg-tile.active {
+  border-color: #e03e36;
+  background: #fef2f2;
+}
+
+.sim-summary {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  padding: 0.85rem 1rem;
+}
+
+.sim-row {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.84rem;
+  margin-bottom: 0.3rem;
+}
+
+.sim-gold-card {
+  background: #fffbeb;
+  border: 1px solid #fde68a;
+}

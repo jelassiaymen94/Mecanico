@@ -1,0 +1,152 @@
+<div class="page-header">
+  <div>
+    <span class="eyebrow">Administration</span>
+    <h1>Service requests</h1>
+    <p>Assign providers, advance workflow statuses and supervise customer service requests.</p>
+  </div>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-6 col-xl-4">
+    <div class="surface stat-card py-3">
+      <div class="stat-head"><span>Total requests</span><i class="bi bi-clipboard-check text-primary"></i></div>
+      <div class="stat-value" style="font-size: 1.5rem">{{ requests().length }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-xl-4">
+    <div class="surface stat-card py-3">
+      <div class="stat-head"><span>In progress</span><i class="bi bi-gear-wide-connected text-info"></i></div>
+      <div class="stat-value" style="font-size: 1.5rem">{{ inProgressCount() }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-xl-4">
+    <div class="surface stat-card py-3">
+      <div class="stat-head"><span>Completed</span><i class="bi bi-check2-all text-success"></i></div>
+      <div class="stat-value" style="font-size: 1.5rem">{{ completedCount() }}</div>
+    </div>
+  </div>
+</div>
+
+<div class="surface">
+  <div class="surface-header">
+    <form class="filter-row" (ngSubmit)="load()">
+      <select class="form-select" [(ngModel)]="category" name="category" (change)="load()">
+        <option value="">All categories</option>
+        <option value="REPAIR">REPAIR</option>
+        <option value="SPARE_PART">SPARE_PART</option>
+        <option value="TOOL_RENTAL">TOOL_RENTAL</option>
+      </select>
+      <select class="form-select" [(ngModel)]="status" name="status" (change)="load()">
+        <option value="">All statuses</option>
+        <option value="CREATED">CREATED</option>
+        <option value="MATCHING">MATCHING</option>
+        <option value="ASSIGNED">ASSIGNED</option>
+        <option value="IN_PROGRESS">IN_PROGRESS</option>
+        <option value="COMPLETED">COMPLETED</option>
+        <option value="CANCELLED">CANCELLED</option>
+      </select>
+      <button type="submit" class="btn btn-brand btn-sm">Apply</button>
+    </form>
+  </div>
+
+  @if (error()) {
+    <div class="alert alert-danger m-3 py-2 px-3 small">{{ error() }}</div>
+  }
+
+  <div class="table-responsive">
+    <table class="table table-app align-middle">
+      <thead>
+        <tr>
+          <th>Request</th>
+          <th>Category</th>
+          <th>Priority</th>
+          <th>Provider</th>
+          <th>Status</th>
+          <th class="text-end">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        @if (loading()) {
+          <tr><td colspan="6" class="text-center py-4 text-muted">Loading requests…</td></tr>
+        } @else if (requests().length === 0) {
+          <tr><td colspan="6" class="text-center py-4 text-muted">No requests found.</td></tr>
+        } @else {
+          @for (req of requests(); track req.id) {
+            <tr>
+              <td>
+                <strong>#{{ req.id }} · {{ req.title }}</strong>
+                <div class="small text-muted">{{ req.customerId }} · {{ req.city || '—' }} · Veh #{{ req.vehicleId }}</div>
+              </td>
+              <td><span class="badge text-bg-dark">{{ req.category }}</span></td>
+              <td>{{ req.priority }}</td>
+              <td>{{ req.providerId ? (providerMap().get(req.providerId) || 'Provider #' + req.providerId) : 'Unassigned' }}</td>
+              <td>
+                <select class="form-select form-select-sm" style="width: 140px" [ngModel]="req.status" (ngModelChange)="transition(req, $event)" aria-label="Change request status">
+                  <option value="CREATED">CREATED</option>
+                  <option value="MATCHING">MATCHING</option>
+                  <option value="ASSIGNED">ASSIGNED</option>
+                  <option value="IN_PROGRESS">IN_PROGRESS</option>
+                  <option value="COMPLETED">COMPLETED</option>
+                  <option value="CANCELLED">CANCELLED</option>
+                </select>
+              </td>
+              <td class="text-end d-flex justify-content-end gap-1">
+                @if (req.status === 'CREATED') {
+                  <button type="button" class="btn btn-sm btn-outline-primary" (click)="transition(req, 'MATCHING')">Match</button>
+                }
+                @if (req.status === 'CREATED' || req.status === 'MATCHING') {
+                  <button type="button" class="btn btn-sm btn-brand" (click)="openAssignModal(req)">Assign Provider</button>
+                }
+                @if (req.status === 'ASSIGNED') {
+                  <button type="button" class="btn btn-sm btn-outline-info" (click)="transition(req, 'IN_PROGRESS')">Start</button>
+                }
+                @if (req.status === 'IN_PROGRESS') {
+                  <button type="button" class="btn btn-sm btn-outline-success" (click)="transition(req, 'COMPLETED')">Complete</button>
+                }
+                @if (req.status === 'CREATED' || req.status === 'MATCHING' || req.status === 'ASSIGNED') {
+                  <button type="button" class="btn btn-sm btn-outline-danger" (click)="transition(req, 'CANCELLED')" title="Set status to CANCELLED">
+                    Cancel
+                  </button>
+                }
+              </td>
+            </tr>
+          }
+        }
+      </tbody>
+    </table>
+  </div>
+</div>
+
+@if (assignModalOpen() && assigningRequest(); as req) {
+  <div class="modal d-block" style="background: rgba(15, 23, 42, 0.55)" (click)="assignModalOpen.set(false)">
+    <div class="modal-dialog modal-dialog-centered" (click)="$event.stopPropagation()">
+      <div class="modal-content">
+        <div class="modal-header">
+          <div>
+            <h5 class="modal-title mb-0">Assign Provider — #{{ req.id }}</h5>
+            <small class="text-muted">{{ req.title }}</small>
+          </div>
+          <button type="button" class="btn-close" (click)="assignModalOpen.set(false)"></button>
+        </div>
+        <form (ngSubmit)="confirmAssign()">
+          <div class="modal-body d-grid gap-3">
+            <div>
+              <label class="form-label">Select Provider *</label>
+              <select class="form-select" [(ngModel)]="selectedProviderId" name="selectedProviderId" required>
+                @for (p of providers(); track p.id) {
+                  <option [value]="p.id">{{ p.name }} — {{ p.type }} ({{ p.city }})</option>
+                }
+              </select>
+            </div>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-outline-secondary" (click)="assignModalOpen.set(false)">Cancel</button>
+            <button type="submit" class="btn btn-brand" [disabled]="saving()">
+              {{ saving() ? 'Assigning…' : 'Assign Provider' }}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+}

@@ -1,0 +1,73 @@
+server:
+  port: ${SERVER_PORT:8090}
+
+spring:
+  application:
+    name: mecanico-review-service
+  datasource:
+    url: jdbc:mysql://localhost:3306/mecanico_review_db?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC&characterEncoding=UTF-8
+    username: ${DB_USER:root}
+    password: ${DB_PASSWORD:}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+  jpa:
+    hibernate:
+      ddl-auto: none
+    open-in-view: false
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.MySQLDialect
+  rabbitmq:
+    host: ${RABBITMQ_HOST:localhost}
+    port: ${RABBITMQ_PORT:5672}
+    username: ${RABBITMQ_USER:guest}
+    password: ${RABBITMQ_PASSWORD:guest}
+  jackson:
+    default-property-inclusion: non_null
+    serialization:
+      write-dates-as-timestamps: false
+
+mecanico:
+  security:
+    jwt:
+      secret: ${JWT_SECRET:mecanico-dev-secret-key-change-me-please-0123456789-abcdef}
+  cors:
+    allowed-origins: ${CORS_ORIGINS:http://localhost:4200,http://localhost:4201,http://localhost:4202,http://127.0.0.1:4200,http://127.0.0.1:4201,http://127.0.0.1:4202}
+  reviews:
+    auto-publish: ${REVIEW_AUTO_PUBLISH:true}
+  events:
+    enabled: ${EVENTS_ENABLED:false}
+    exchange: ${EVENTS_EXCHANGE:mecanico.events}
+    request-completed-queue: ms5.request-completed
+    request-completed-dlq: ms5.request-completed.dlq
+    request-completed-routing-key: request.completed
+  seed:
+    enabled: ${SEED_DEMO_DATA:true}
+
+eureka:
+  client:
+    enabled: ${EUREKA_ENABLED:true}
+    service-url:
+      defaultZone: ${EUREKA_URL:http://localhost:8761/eureka/}
+  instance:
+    prefer-ip-address: true
+    instance-id: ${spring.application.name}:${server.port}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: always
+
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+    operations-sorter: method
+
+logging:
+  level:
+    com.mecanico.review: INFO

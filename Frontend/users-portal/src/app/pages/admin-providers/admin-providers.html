@@ -1,0 +1,356 @@
+<div class="page-header">
+  <div>
+    <span class="eyebrow">Administration</span>
+    <h1>Provider management</h1>
+    <p>Configure garages, towing fleets, service offerings and weekly opening hours.</p>
+  </div>
+  <div class="d-flex gap-2">
+    <button type="button" class="btn btn-outline-secondary" (click)="load()">
+      <i class="bi bi-arrow-clockwise me-1"></i> Refresh
+    </button>
+    <button type="button" class="btn btn-brand" (click)="openCreate()">
+      <i class="bi bi-plus-lg me-1"></i> New provider
+    </button>
+  </div>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-6 col-xl-3">
+    <div class="surface stat-card py-3">
+      <div class="stat-head"><span>Total providers</span><i class="bi bi-wrench-adjustable text-primary"></i></div>
+      <div class="stat-value" style="font-size: 1.5rem">{{ providers().length }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-xl-3">
+    <div class="surface stat-card py-3">
+      <div class="stat-head"><span>Available now</span><i class="bi bi-broadcast text-success"></i></div>
+      <div class="stat-value" style="font-size: 1.5rem">{{ availableCount() }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-xl-3">
+    <div class="surface stat-card py-3">
+      <div class="stat-head"><span>Garages &amp; Mechanics</span><i class="bi bi-tools text-info"></i></div>
+      <div class="stat-value" style="font-size: 1.5rem">{{ mechanicsCount() }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-xl-3">
+    <div class="surface stat-card py-3">
+      <div class="stat-head"><span>Towing services</span><i class="bi bi-truck-flatbed text-warning"></i></div>
+      <div class="stat-value" style="font-size: 1.5rem">{{ towingCount() }}</div>
+    </div>
+  </div>
+</div>
+
+<div class="surface">
+  <div class="surface-header">
+    <form class="filter-row" (ngSubmit)="load()">
+      <div class="filter-search">
+        <i class="bi bi-search"></i>
+        <input class="form-control" [(ngModel)]="searchQuery" name="searchQuery" placeholder="Search provider or city…" />
+      </div>
+      <select class="form-select" [(ngModel)]="filterType" name="filterType">
+        <option value="">All types</option>
+        <option value="MECHANIC">Mechanic</option>
+        <option value="TOWING">Towing</option>
+        <option value="FUEL">Fuel</option>
+        <option value="EV_CHARGING">EV Charging</option>
+        <option value="PARKING">Parking</option>
+      </select>
+      <select class="form-select" [(ngModel)]="filterStatus" name="filterStatus">
+        <option value="">All statuses</option>
+        <option value="ACTIVE">ACTIVE</option>
+        <option value="INACTIVE">INACTIVE</option>
+        <option value="SUSPENDED">SUSPENDED</option>
+      </select>
+      <input class="form-control" style="max-width: 150px" [(ngModel)]="filterCity" name="filterCity" placeholder="City…" />
+      <button type="submit" class="btn btn-brand btn-sm">Apply</button>
+      <button type="button" class="btn btn-outline-secondary btn-sm" (click)="resetFilters()">Reset</button>
+    </form>
+  </div>
+
+  @if (error()) {
+    <div class="alert alert-danger m-3 py-2 px-3 small">{{ error() }}</div>
+  }
+
+  <div class="table-responsive">
+    <table class="table table-app align-middle">
+      <thead>
+        <tr>
+          <th>Provider</th>
+          <th>Category</th>
+          <th>City &amp; Contact</th>
+          <th>Rating</th>
+          <th>Availability</th>
+          <th>Status</th>
+          <th class="text-end">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        @if (loading()) {
+          <tr><td colspan="7" class="text-center py-4 text-muted">Loading providers…</td></tr>
+        } @else if (filteredProviders().length === 0) {
+          <tr><td colspan="7" class="text-center py-4 text-muted">No providers found.</td></tr>
+        } @else {
+          @for (p of filteredProviders(); track p.id) {
+            <tr>
+              <td>
+                <strong>{{ p.name }}</strong>
+                <div class="small text-muted">From {{ (p.price || 0) | number: '1.0-0' }} TND</div>
+              </td>
+              <td><span class="badge text-bg-dark">{{ p.type }}</span></td>
+              <td>
+                <div>{{ p.city || 'Tunis' }}</div>
+                <div class="small text-muted">{{ p.phone || p.email }}</div>
+              </td>
+              <td>★ {{ (p.ratingAvg || 4.8) | number: '1.1-1' }} <span class="small text-muted">({{ p.ratingCount || 0 }})</span></td>
+              <td>
+                <button type="button" class="btn btn-sm" [class]="p.available ? 'btn-outline-success' : 'btn-outline-secondary'" (click)="toggleAvailability(p)">
+                  {{ p.available ? 'Available' : 'Busy' }}
+                </button>
+              </td>
+              <td>
+                <select class="form-select form-select-sm" style="width: 120px" [ngModel]="p.status" (ngModelChange)="setStatus(p, $event)">
+                  <option value="ACTIVE">ACTIVE</option>
+                  <option value="INACTIVE">INACTIVE</option>
+                  <option value="SUSPENDED">SUSPENDED</option>
+                </select>
+              </td>
+              <td class="text-end d-flex justify-content-end gap-1 flex-wrap">
+                <button type="button" class="btn btn-sm btn-outline-primary" (click)="openEdit(p)">Edit</button>
+                <button type="button" class="btn btn-sm btn-outline-secondary" (click)="openServices(p)">
+                  Services ({{ p.services?.length || 0 }})
+                </button>
+                <button type="button" class="btn btn-sm btn-outline-secondary" (click)="openHours(p)">
+                  Hours
+                </button>
+                <button type="button" class="btn btn-sm btn-outline-danger" (click)="remove(p)" title="Delete">
+                  <i class="bi bi-trash"></i>
+                </button>
+              </td>
+            </tr>
+          }
+        }
+      </tbody>
+    </table>
+  </div>
+</div>
+
+@if (modalOpen()) {
+  <div class="modal d-block" style="background: rgba(15, 23, 42, 0.55)" (click)="modalOpen.set(false)">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable" (click)="$event.stopPropagation()">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title">{{ editingId() ? 'Edit Provider' : 'New Provider' }}</h5>
+          <button type="button" class="btn-close" (click)="modalOpen.set(false)"></button>
+        </div>
+        <form (ngSubmit)="save()">
+          <div class="modal-body d-grid gap-2" style="max-height: 70vh; overflow-y: auto">
+            <div class="row g-2">
+              <div class="col-7">
+                <label class="form-label">Name *</label>
+                <input class="form-control" [(ngModel)]="newName" name="newName" required />
+              </div>
+              <div class="col-5">
+                <label class="form-label">User ID (optional)</label>
+                <input class="form-control" [(ngModel)]="newUserId" name="newUserId" placeholder="user-mech-01" />
+              </div>
+            </div>
+            <div class="row g-2">
+              <div class="col-6">
+                <label class="form-label">Type *</label>
+                <select class="form-select" [(ngModel)]="newType" name="newType">
+                  <option value="MECHANIC">MECHANIC</option>
+                  <option value="TOWING">TOWING</option>
+                  <option value="FUEL">FUEL</option>
+                  <option value="EV_CHARGING">EV_CHARGING</option>
+                  <option value="PARKING">PARKING</option>
+                </select>
+              </div>
+              <div class="col-6">
+                <label class="form-label">City *</label>
+                <input class="form-control" [(ngModel)]="newCity" name="newCity" required />
+              </div>
+            </div>
+            <div class="row g-2">
+              <div class="col-6">
+                <label class="form-label">Email</label>
+                <input type="email" class="form-control" [(ngModel)]="newEmail" name="newEmail" placeholder="contact@garage.tn" />
+              </div>
+              <div class="col-6">
+                <label class="form-label">Phone</label>
+                <input class="form-control" [(ngModel)]="newPhone" name="newPhone" />
+              </div>
+            </div>
+            <div>
+              <label class="form-label">Address</label>
+              <input class="form-control" [(ngModel)]="newAddress" name="newAddress" />
+            </div>
+            <div class="row g-2">
+              <div class="col-4">
+                <label class="form-label">Latitude</label>
+                <input type="number" step="0.0001" class="form-control" [(ngModel)]="newLatitude" name="newLatitude" />
+              </div>
+              <div class="col-4">
+                <label class="form-label">Longitude</label>
+                <input type="number" step="0.0001" class="form-control" [(ngModel)]="newLongitude" name="newLongitude" />
+              </div>
+              <div class="col-4">
+                <label class="form-label">Base Price (TND)</label>
+                <input type="number" class="form-control" [(ngModel)]="newPrice" name="newPrice" />
+              </div>
+            </div>
+            <div class="row g-2 align-items-center">
+              <div class="col-6">
+                <label class="form-label">Status</label>
+                <select class="form-select" [(ngModel)]="newStatus" name="newStatus">
+                  <option value="ACTIVE">ACTIVE</option>
+                  <option value="INACTIVE">INACTIVE</option>
+                  <option value="SUSPENDED">SUSPENDED</option>
+                </select>
+              </div>
+              <div class="col-6 pt-4">
+                <label class="form-check-label d-flex align-items-center gap-2">
+                  <input type="checkbox" class="form-check-input mt-0" [(ngModel)]="newAvailable" name="newAvailable" />
+                  Available immediately
+                </label>
+              </div>
+            </div>
+            <div>
+              <label class="form-label">Description</label>
+              <textarea class="form-control" rows="2" [(ngModel)]="newDescription" name="newDescription"></textarea>
+            </div>
+
+            <div class="mt-2 pt-2 border-top">
+              <label class="form-label fw-semibold">Weekly Availability Slots</label>
+              <div class="d-grid gap-2">
+                @for (slot of weeklySlots; track slot.dayOfWeek) {
+                  <div class="row g-2 align-items-center small">
+                    <div class="col-3 fw-semibold">{{ dayNames[slot.dayOfWeek] }}</div>
+                    <div class="col-3">
+                      <label class="form-check-label d-flex align-items-center gap-1">
+                        <input type="checkbox" class="form-check-input mt-0" [(ngModel)]="slot.available24h" [name]="'h24_' + slot.dayOfWeek" />
+                        24/7
+                      </label>
+                    </div>
+                    <div class="col-3">
+                      <input type="time" class="form-control form-control-sm" [(ngModel)]="slot.openTime" [name]="'open_' + slot.dayOfWeek" [disabled]="slot.available24h === true" />
+                    </div>
+                    <div class="col-3">
+                      <input type="time" class="form-control form-control-sm" [(ngModel)]="slot.closeTime" [name]="'close_' + slot.dayOfWeek" [disabled]="slot.available24h === true" />
+                    </div>
+                  </div>
+                }
+              </div>
+            </div>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-outline-secondary" (click)="modalOpen.set(false)">Cancel</button>
+            <button type="submit" class="btn btn-brand" [disabled]="saving()">{{ saving() ? 'Saving…' : 'Save' }}</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+}
+
+@if (hoursModalOpen() && selectedProvider(); as hp) {
+  <div class="modal d-block" style="background: rgba(15, 23, 42, 0.55)" (click)="hoursModalOpen.set(false)">
+    <div class="modal-dialog modal-dialog-centered" (click)="$event.stopPropagation()">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title">Weekly Hours — {{ hp.name }}</h5>
+          <button type="button" class="btn-close" (click)="hoursModalOpen.set(false)"></button>
+        </div>
+        <form (ngSubmit)="saveHoursOnly()">
+          <div class="modal-body d-grid gap-2">
+            @for (slot of weeklySlots; track slot.dayOfWeek) {
+              <div class="row g-2 align-items-center small">
+                <div class="col-3 fw-semibold">{{ dayNames[slot.dayOfWeek] }}</div>
+                <div class="col-3">
+                  <label class="form-check-label d-flex align-items-center gap-1">
+                    <input type="checkbox" class="form-check-input mt-0" [(ngModel)]="slot.available24h" [name]="'hrs24_' + slot.dayOfWeek" />
+                    24/7
+                  </label>
+                </div>
+                <div class="col-3">
+                  <input type="time" class="form-control form-control-sm" [(ngModel)]="slot.openTime" [name]="'hopen_' + slot.dayOfWeek" [disabled]="slot.available24h === true" />
+                </div>
+                <div class="col-3">
+                  <input type="time" class="form-control form-control-sm" [(ngModel)]="slot.closeTime" [name]="'hclose_' + slot.dayOfWeek" [disabled]="slot.available24h === true" />
+                </div>
+              </div>
+            }
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-outline-secondary" (click)="hoursModalOpen.set(false)">Cancel</button>
+            <button type="submit" class="btn btn-brand" [disabled]="saving()">Save Hours</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+}
+
+@if (servicesModalOpen() && selectedProvider(); as sp) {
+  <div class="modal d-block" style="background: rgba(15, 23, 42, 0.55)" (click)="servicesModalOpen.set(false)">
+    <div class="modal-dialog modal-dialog-centered" (click)="$event.stopPropagation()">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title">Services — {{ sp.name }}</h5>
+          <button type="button" class="btn-close" (click)="servicesModalOpen.set(false)"></button>
+        </div>
+        <div class="modal-body d-grid gap-3">
+          @if (providerServices().length === 0) {
+            <div class="text-muted small">No service offerings yet.</div>
+          } @else {
+            <div class="list-group">
+              @for (s of providerServices(); track s.id) {
+                <div class="list-group-item d-flex justify-content-between align-items-center">
+                  <div>
+                    <strong>{{ s.serviceType }}</strong>
+                    <div class="small text-muted">{{ s.basePrice }} TND · {{ s.pricePerKm || 0 }} TND/km · {{ s.estimatedDuration || 30 }} min</div>
+                  </div>
+                  <div class="d-flex gap-1">
+                    <button type="button" class="btn btn-sm btn-outline-primary" (click)="editService(s)">Edit</button>
+                    <button type="button" class="btn btn-sm btn-outline-danger" (click)="removeService(s.id)">
+                      <i class="bi bi-trash"></i>
+                    </button>
+                  </div>
+                </div>
+              }
+            </div>
+          }
+          <form class="border-top pt-3 d-grid gap-2" (ngSubmit)="saveService()">
+            <div class="row g-2">
+              <div class="col-6">
+                <label class="form-label">Service Type</label>
+                <select class="form-select form-select-sm" [(ngModel)]="svcType" name="svcType">
+                  @for (st of serviceTypes; track st) {
+                    <option [value]="st">{{ st }}</option>
+                  }
+                </select>
+              </div>
+              <div class="col-6">
+                <label class="form-label">Base Price (TND)</label>
+                <input type="number" class="form-control form-control-sm" [(ngModel)]="svcBasePrice" name="svcBasePrice" />
+              </div>
+            </div>
+            <div class="row g-2">
+              <div class="col-6">
+                <label class="form-label">Price / km (TND)</label>
+                <input type="number" class="form-control form-control-sm" [(ngModel)]="svcPricePerKm" name="svcPricePerKm" />
+              </div>
+              <div class="col-6">
+                <label class="form-label">Duration (min)</label>
+                <input type="number" class="form-control form-control-sm" [(ngModel)]="svcDuration" name="svcDuration" />
+              </div>
+            </div>
+            <button type="submit" class="btn btn-brand btn-sm" [disabled]="saving()">
+              {{ editingServiceId() ? 'Update Service Offering' : '+ Add Service Offering' }}
+            </button>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+}

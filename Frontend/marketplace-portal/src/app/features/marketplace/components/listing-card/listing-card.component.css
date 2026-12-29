@@ -1,0 +1,268 @@
+.listing-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  transition: transform 0.26s cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 0.26s cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 0.2s;
+  animation: mcFadeUp 0.4s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.listing-card:hover {
+  transform: translateY(-4px);
+  border-color: rgba(224, 62, 54, 0.45);
+  box-shadow: 0 14px 30px -12px rgba(20, 20, 20, 0.16);
+}
+
+.listing-card:hover .category-pill svg {
+  animation: mcWheelSpin 1.1s linear infinite;
+}
+
+.listing-card.is-list {
+  flex-direction: row;
+}
+
+.listing-card.is-list .card-visual {
+  width: 240px;
+  flex-shrink: 0;
+}
+
+.card-visual {
+  position: relative;
+  padding: 0.95rem 1rem;
+  min-height: 112px;
+  background: #141414;
+  color: #fff;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 1.25rem;
+  overflow: hidden;
+}
+
+.card-visual[data-category='BRAKES'] {
+  background: linear-gradient(135deg, #1b1113 0%, #141414 100%);
+}
+
+.card-visual[data-category='ENGINE'] {
+  background: linear-gradient(135deg, #1a1b1f 0%, #111113 100%);
+}
+
+.card-visual[data-category='ELECTRICAL'] {
+  background: linear-gradient(135deg, #181a20 0%, #141414 100%);
+}
+
+.visual-pattern {
+  position: absolute;
+  inset: 0;
+  background-image: radial-gradient(rgba(255, 255, 255, 0.08) 1px, transparent 1px);
+  background-size: 14px 14px;
+  pointer-events: none;
+}
+
+.visual-top,
+.visual-bottom {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.category-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.25rem 0.6rem;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  backdrop-filter: blur(6px);
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.visual-actions {
+  display: flex;
+  gap: 0.35rem;
+}
+
+.icon-action {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(20, 20, 20, 0.6);
+  color: #fff;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition: background 0.18s, border-color 0.18s, transform 0.18s;
+}
+
+.icon-action:hover {
+  background: rgba(255, 255, 255, 0.16);
+  transform: scale(1.06);
+}
+
+.icon-action.is-active {
+  background: var(--primary);
+  border-color: var(--primary);
+}
+
+.condition-chip {
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 0.2rem 0.55rem;
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.14);
+  color: rgba(255, 255, 255, 0.92);
+}
+
+.condition-chip.is-new {
+  background: rgba(16, 185, 129, 0.22);
+  color: #6ee7b7;
+}
+
+.card-content {
+  padding: 1.1rem 1.15rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+  flex: 1;
+}
+
+.card-body h3 {
+  font-size: 1.08rem;
+  line-height: 1.25;
+  margin-bottom: 0.3rem;
+}
+
+.card-body h3 a {
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.card-body h3 a:hover {
+  color: var(--primary);
+}
+
+.meta {
+  font-size: 0.82rem;
+  color: var(--ink-muted);
+  margin-bottom: 0.45rem;
+}
+
+.description {
+  font-size: 0.88rem;
+  color: var(--ink-muted);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.card-telemetry {
+  margin-top: auto;
+}
+
+.stock-labels {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.76rem;
+  color: var(--ink-muted);
+  margin-bottom: 0.3rem;
+}
+
+.stock-bar {
+  height: 4px;
+  background: var(--surface-alt);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.stock-fill {
+  height: 100%;
+  background: var(--primary);
+  border-radius: 999px;
+  transition: width 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.card-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--border);
+}
+
+.price {
+  display: block;
+  font-family: var(--font-mono);
+  font-size: 1.2rem;
+  font-weight: 700;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.price small {
+  font-size: 0.72rem;
+  color: var(--ink-muted);
+}
+
+.seller {
+  font-size: 0.75rem;
+  color: var(--ink-muted);
+}
+
+.footer-btns {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.btn-cart {
+  border: 1px solid var(--border);
+  background: var(--surface-alt);
+  color: var(--ink);
+  font-weight: 700;
+  font-size: 0.78rem;
+  padding: 0.42rem 0.7rem;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: background 0.18s, color 0.18s, border-color 0.18s;
+}
+
+.btn-cart:hover {
+  border-color: var(--primary);
+  color: var(--primary);
+}
+
+.btn-cart.in-cart {
+  background: #141414;
+  border-color: #141414;
+  color: #fff;
+}
+
+.card-link {
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: var(--primary);
+  text-decoration: none;
+}
+
+@media (max-width: 720px) {
+  .listing-card.is-list {
+    flex-direction: column;
+  }
+
+  .listing-card.is-list .card-visual {
+    width: 100%;
+  }
+}
